@@ -215,6 +215,7 @@ const audio = $("narration");
 let sceneEl = null, renderer = null, scene = null, camera = null;
 let mindar = null;
 let activePage = null, muted = false;
+let failPage = 0;
 let wantPlay = false;
 
 // three + mindar 从全局 UMD 构建里拿
@@ -338,6 +339,7 @@ function updatePlayUI() {
 
 // ---------- 模型：锁定在识别到的书页上 ----------
 const cache = new Map();   // pageNo -> { wrapper, model, mixer, clips, anim }
+const pendingLoads = new Map();  // pageNo -> Promise（避免重复识别时并发下载）
 let currentItem = null;
 let shownPage = 0;
 const USE_LRU = 2;         // 内存里最多同时保留 2 个模型
@@ -408,41 +410,72 @@ function loadPageModel(pageNo) {
   const pageData = CONFIG.pages[pageNo - 1];
   const anchor = anchors[pageNo - 1];
   if (!pageData || !anchor) return Promise.reject(new Error("no page"));
+  if (pendingLoads.has(pageNo)) return pendingLoads.get(pageNo);   // 重复识别不重复下载
 
+  const task = (async () => {
+    const buf = await fetchModel(pageData.model, (loaded, total) => {
+      const label = $("modelLabel");
+      if (!label) return;
+      if (total) {
+        label.textContent = T.loading + " " + Math.round(loaded / total * 100) + "%  (" +
+          (loaded / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " MB)";
+      } else {
+        label.textContent = T.loading + " " + (loaded / 1048576).toFixed(1) + " MB";
+      }
+    });
+
+    const gltf = await new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new Error("MODEL_TIMEOUT"));
+      }, 90000);
+      try {
+        getLoader().parse(buf, "", (g) => { if (!done) { done = true; clearTimeout(timer); resolve(g); } },
+          (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+      } catch (e) {
+        if (!done) { done = true; clearTimeout(timer); reject(e); }
+      }
+    });
+
+    const model = gltf.scene;
+    normalizeModel(model, pageData);
+
+    const wrapper = new THREE.Group();         // 手势旋转 / 缩放
+    wrapper.position.set(...pageData.position);
+    wrapper.add(model);
+    anchor.group.add(wrapper);
+
+    const mixer = new THREE.AnimationMixer(model);
+    const clips = gltf.animations || [];
+    const speed = CONFIG.animSpeed || 1;
+    clips.forEach(c => {
+      const a = mixer.clipAction(c);
+      a.loop = THREE.LoopRepeat;
+      a.timeScale = speed;
+    });
+
+    const item = { wrapper, model, mixer, clips };
+    cache.set(pageNo, item);
+    trimCache(pageNo);
+    return item;
+  })();
+
+  const guarded = task.finally(() => pendingLoads.delete(pageNo));
+  pendingLoads.set(pageNo, guarded);
+  return guarded;
+}
+
+function fetchModel(url, onProgress) {
   return new Promise((resolve, reject) => {
-    getLoader().load(
-      pageData.model,
-      (gltf) => {
-        const model = gltf.scene;
-        normalizeModel(model, pageData);
-
-        const wrapper = new THREE.Group();         // 手势旋转 / 缩放
-        wrapper.position.set(...pageData.position);
-        wrapper.add(model);
-        anchor.group.add(wrapper);
-
-        const mixer = new THREE.AnimationMixer(model);
-        const clips = gltf.animations || [];
-        const speed = CONFIG.animSpeed || 1;
-        clips.forEach(c => {
-          const a = mixer.clipAction(c);
-          a.loop = THREE.LoopRepeat;
-          a.timeScale = speed;
-        });
-
-        const item = { wrapper, model, mixer, clips };
-        cache.set(pageNo, item);
-        trimCache(pageNo);
-        resolve(item);
-      },
-      (ev) => {
-        if (ev && ev.total) {
-          const pct = Math.round(ev.loaded / ev.total * 100);
-          $("modelLabel").textContent = T.loading + " " + pct + "%";
-        }
-      },
-      (err) => { console.error("model load failed", pageNo, err); reject(err); }
-    );
+    const x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.responseType = "arraybuffer";
+    x.onprogress = (e) => onProgress(e.loaded, e.lengthComputable ? e.total : 0);
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x.response) : reject(new Error("HTTP_" + x.status)));
+    x.onerror = () => reject(new Error("MODEL_NETWORK"));
+    x.send();
   });
 }
 
@@ -495,10 +528,14 @@ async function onFound(ai) {
     } catch (e) {
       setModelLoading(false);
       showBadge(null);
-      $("hint").textContent = "⚠️ " + T.tipMissing.replace("{n}", pageNo);
+      failPage = pageNo;
+      $("hint").textContent = "⚠️ " + T.tipMissing.replace("{n}", pageNo) + " · " + T.retryTap;
+      $("hint").dataset.retry = "1";
       $("hint").classList.remove("off");
       return;
     }
+    failPage = 0;
+    $("hint").dataset.retry = "";
     setModelLoading(false);
   }
 
@@ -559,15 +596,38 @@ function showError(e) {
 }
 
 let arReady = false;
+
+// 真实的启动进度：先自己把 tracker 拉下来（带百分比），MindAR 随后直接用缓存
+function setBoot(label, frac, note) {
+  const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+  if (label) $("bootLabel").textContent = label;
+  $("bootBar").style.width = pct + "%";
+  $("bootPct").textContent = note || (pct + "%");
+}
+function downloadTarget(url) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.responseType = "arraybuffer";
+    x.onprogress = (e) => {
+      if (!e.lengthComputable) return setBoot(null, 0.1 + Math.min(0.6, e.loaded / 10485760 * 0.6));
+      const mb = e.loaded / 1048576, total = e.total / 1048576;
+      setBoot(null, 0.06 + (e.loaded / e.total) * 0.70, mb.toFixed(1) + " / " + total.toFixed(0) + " MB");
+    };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("TARGET_HTTP_" + x.status)));
+    x.onerror = () => reject(new Error("TARGET_LOAD_FAILED"));
+    x.ontimeout = () => reject(new Error("TARGET_TIMEOUT"));
+    x.send();
+  });
+}
+
 async function startAR() {
   const okHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (location.protocol !== "https:" && !okHost) return showError(new Error("INSECURE_CONTEXT"));
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showError(new Error("NotFoundError"));
 
   showSheet("bootSheet");
-  $("bootLabel").textContent = T.bootTarget;
-  $("bootBar").style.width = "60%";
-  $("bootPct").textContent = "60%";
+  setBoot(T.bootTarget, 0.06);
 
   // 相机迟迟不出画面时给出明确提示，而不是一直干等（含相机授权等待）
   const watchdog = setTimeout(() => {
@@ -575,7 +635,7 @@ async function startAR() {
     const v = document.querySelector("#ar-container video");
     if (v && v.videoWidth > 0) return;
     showError(new Error("CAMERA_START_TIMEOUT"));
-  }, 18000);
+  }, 25000);
   window.__arWatchdog = watchdog;
 
   // 在点击手势里解锁音频，否则自动播放会被拦
@@ -589,6 +649,15 @@ async function startAR() {
   } catch (e) {}
 
   try {
+    // 10 MB 的识别数据：显示真实下载进度（失败就让 MindAR 自己去试）
+    if (!window.__targetPrefetched) {
+      try {
+        await downloadTarget("assets/targets/target1.mind");
+        window.__targetPrefetched = true;
+      } catch (e) { console.warn("target prefetch", e); }
+    }
+    setBoot(T.bootCamera, 0.78);
+
     if (!renderer) {
       mindar = new MindARThree({
         container: document.querySelector("#ar-container"),
@@ -624,6 +693,8 @@ async function startAR() {
 
     await mindar.start();
     arReady = true;
+    clearTimeout(watchdog);
+    setBoot(T.bootCamera, 1);
     refit();
     [300, 800, 1600].forEach(t => setTimeout(refit, t));
 
@@ -636,9 +707,19 @@ async function startAR() {
     setViewfinder(true);
     setScanHint(true);
     prefetchAudio();
+    prefetchModel(1);
+    prefetchModel(2);
   } catch (e) {
     showError(e);
   }
+}
+
+// 后台预取前几页模型（只是放进浏览器缓存，不解析、不占内存）
+function prefetchModel(n) {
+  const p = CONFIG.pages[n - 1];
+  if (!p) return;
+  if (navigator.connection && navigator.connection.saveData) return;
+  setTimeout(() => { fetch(p.model, { cache: "force-cache" }).catch(() => {}); }, 2000);
 }
 
 // ---------- 手势 ----------
@@ -735,9 +816,32 @@ $("muteBtn").onclick = () => {
 };
 $("retryBtn").onclick = startAR;
 $("startBtn").onclick = startAR;
-$("hint").onclick = () => {
+$("hint").onclick = async () => {
   const v = document.querySelector("#ar-container video");
   if (v) v.play().catch(() => {});
+  if (!failPage) return;
+  const pageNo = failPage;
+  failPage = 0;
+  $("hint").dataset.retry = "";
+  $("hint").classList.add("off");
+  setModelLoading(true);
+  $("modelLabel").textContent = T.loading;
+  try {
+    const item = await loadPageModel(pageNo);
+    activePage = pageNo;
+    shownPage = pageNo;
+    setModelLoading(false);
+    showBadge(pageNo);
+    applyPivot(item);
+    showItem(pageNo);
+    playNarration(pageNo);
+  } catch (e) {
+    setModelLoading(false);
+    failPage = pageNo;
+    $("hint").textContent = "⚠️ " + T.tipMissing.replace("{n}", pageNo) + " · " + T.retryTap;
+    $("hint").dataset.retry = "1";
+    $("hint").classList.remove("off");
+  }
 };
 
 window.addEventListener("orientationchange", () => setTimeout(refit, 300));
