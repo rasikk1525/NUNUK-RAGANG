@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0e2318" />
+<title>Nunuk Ragang · AR</title>
+<style>
+  :root{
+    --bg:#0e2318; --card:#1c3a28; --line:#33593d; --gold:#e9b548; --gold2:#f6cf76;
+    --cream:#f4ecdc; --muted:#a9c0a4; --orange:#ee9a35; --orange2:#e5842a;
+    --glass:rgba(14,35,24,.72); --glass-line:rgba(233,181,72,.28);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;width:100%;overflow:hidden;font-family:system-ui,sans-serif;color:var(--cream);
+            position:fixed;inset:0;overscroll-behavior:none;font-size:18px}
+
+  [hidden]{display:none!important}
+  #ar-container{position:fixed;inset:0;z-index:1;background:#000;touch-action:none}
+  #ar-container video,#ar-container canvas{position:absolute;top:0;left:0;width:100%!important;height:100%!important;
+            object-fit:cover;display:block}
+  #ar-container canvas{z-index:2}
+
+  .icon-btn{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:50%;
+        border:1px solid var(--glass-line);background:var(--glass);backdrop-filter:blur(14px);
+        color:var(--cream);text-decoration:none;cursor:pointer;font-family:inherit}
+  .icon-btn svg{width:22px;height:22px}
+
+  .sheet{position:fixed;inset:0;z-index:40;overflow-y:auto;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;padding:26px 22px;text-align:center;
+        background:radial-gradient(120% 70% at 50% 0%,#1c3a28,#0e2318 55%,#08180f)}
+  .back-link{position:absolute;top:16px;left:16px}
+  .cover{width:min(42vw,170px);aspect-ratio:3/4;border-radius:14px;object-fit:cover;
+        box-shadow:0 24px 50px rgba(0,0,0,.45);transform:rotate(-3deg);margin-bottom:20px}
+  .sheet h1{font-family:Georgia,serif;font-weight:800;font-size:clamp(28px,7vw,40px);line-height:1.05;margin-bottom:8px}
+  .sub{color:var(--muted);margin-bottom:20px;max-width:340px;font-size:1.02rem;line-height:1.6}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}
+  .chips .legend{width:100%;font-size:.95rem;color:var(--muted);margin-bottom:6px}
+  .chip{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--glass-line);
+        background:transparent;color:var(--cream);font-weight:700;font-family:inherit;cursor:pointer}
+  .chip.active{background:var(--cream);color:#2a1a05;border-color:var(--cream)}
+
+  .stack{display:flex;flex-direction:column;gap:12px;width:min(100%,340px)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;
+        padding:0 26px;border-radius:999px;border:0;font-weight:700;font-size:17px;font-family:inherit;
+        cursor:pointer;text-decoration:none}
+  .btn svg{width:22px;height:22px;flex:none}
+  .btn-primary{background:linear-gradient(135deg,var(--gold),var(--orange2));color:#2a1a05;
+        box-shadow:0 12px 28px rgba(229,132,42,.32)}
+  .btn-secondary{background:transparent;border:1px solid var(--glass-line);color:var(--cream)}
+
+  .tips{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px;text-align:left;
+        font-size:.98rem;line-height:1.55;color:#d6e8e6;width:min(100%,340px)}
+  .tips li{display:flex;gap:10px;align-items:flex-start}
+  .tips li::before{content:'';flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--gold)}
+
+  .boot-progress{width:min(70vw,260px);margin-top:18px}
+  .boot-progress .bar{width:100%;height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+  .boot-progress .bar span{display:block;height:100%;width:0;background:var(--gold);border-radius:999px;transition:width .3s}
+  .boot-progress small{display:block;margin-top:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .err-icon{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin-bottom:16px;
+        background:rgba(229,132,42,.15);border:1px solid var(--glass-line)}
+  .err-icon svg{width:30px;height:30px;color:var(--gold2)}
+  .msg{color:var(--muted);max-width:340px;line-height:1.7;margin:10px 0 20px}
+
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;
+        justify-content:space-between;gap:8px;padding:12px 14px;pointer-events:none}
+  .topbar>*{pointer-events:auto}
+  .topbar .right{display:flex;gap:8px;align-items:center}
+  .page-badge{padding:10px 18px;border-radius:999px;font-weight:700;font-size:1.02rem;
+        background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);
+        max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lang-select{background:var(--glass);color:var(--cream);border:1px solid var(--glass-line);
+        border-radius:999px;padding:10px 12px;font-family:inherit;font-weight:700}
+
+  .hint{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:15;
+        max-width:calc(100vw - 32px);width:max-content;padding:12px 18px;border-radius:14px;
+        text-align:center;font-weight:600;font-size:16px;line-height:1.5;transition:opacity .3s;
+        background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px)}
+
+  .loading-pill{position:fixed;left:50%;bottom:180px;transform:translateX(-50%);z-index:16;
+        display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:14px;
+        background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);
+        font-weight:600;font-size:16px;line-height:1.5}
+  .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:var(--gold);
+        border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .viewfinder{position:fixed;inset:0;z-index:5;pointer-events:none;display:grid;place-items:center;
+        transition:opacity .22s ease}
+  .viewfinder.dim{opacity:0}
+  .frame{position:relative;width:min(72vw,52vh);aspect-ratio:3/4}
+  .frame i{position:absolute;width:38px;height:38px;border:4px solid #fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}
+  .frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:12px}
+  .frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:12px}
+  .frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:12px}
+  .frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:12px}
+  .scanline{position:absolute;left:6px;right:6px;height:2px;background:var(--gold);animation:scan 2.4s ease-in-out infinite}
+  @keyframes scan{0%,100%{top:6%}50%{top:94%}}
+
+  .controls{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
+        align-items:center;gap:16px;padding:14px 14px 20px;transition:opacity .25s}
+  .ctl{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.82rem;color:var(--muted)}
+  .icon-btn.big{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--orange2));
+        color:#2a1a05;border:0}
+  .off{opacity:0;pointer-events:none}
+
+  #dbg{position:fixed;left:8px;top:130px;z-index:7;font:13px/1.5 ui-monospace,monospace;
+       background:rgba(0,0,0,.72);padding:6px 8px;border-radius:8px;display:none;white-space:pre}
+</style>
+</head>
+<body>
+
+<div id="ar-container"></div>
+
+<div class="viewfinder" id="viewfinder" hidden>
+  <div class="frame"><i></i><i></i><i></i><i></i><div class="scanline"></div></div>
+</div>
+<div class="hint off" id="hint" role="status" aria-live="polite"></div>
+<div class="loading-pill" id="modelLoading" hidden><div class="spinner"></div><span id="modelLabel"></span></div>
+
+<header class="topbar" id="topbar" hidden>
+  <a class="icon-btn" id="homeBtn" href="index.html" aria-label="back">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  </a>
+  <div class="page-badge off" id="pageBadge" aria-live="polite"></div>
+  <div class="right">
+    <select class="lang-select" id="langSelect" aria-label="language"></select>
+    <button class="icon-btn" id="muteBtn" aria-pressed="false" aria-label="toggle sound">
+      <svg id="muteOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M19 5a10 10 0 010 14"/></svg>
+      <svg id="muteOff" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+    </button>
+  </div>
+</header>
+
+<footer class="controls off" id="controls">
+  <div class="ctl">
+    <button class="icon-btn" id="replayBtn" aria-label="replay">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/></svg>
+    </button><span id="replayLabel"></span>
+  </div>
+  <div class="ctl">
+    <button class="icon-btn big" id="playBtn" aria-label="pause">
+      <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg class="i-play" style="display:none" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.4-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>
+    </button><span id="playLabel"></span>
+  </div>
+  <div class="ctl">
+    <button class="icon-btn" id="resetBtn" aria-label="reset">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg>
+    </button><span id="resetLabel"></span>
+  </div>
+</footer>
+
+<section class="sheet" id="startSheet">
+  <a class="icon-btn back-link" href="index.html" aria-label="back">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  </a>
+  <img class="cover" src="assets/pages/cover.jpg" alt="Nunuk Ragang cover" onerror="this.style.display='none'"/>
+  <h1 id="startTitle">Nunuk Ragang</h1>
+  <p class="sub" id="startSub"></p>
+  <div class="chips" id="langChips"></div>
+  <div class="stack">
+    <button class="btn btn-primary" id="startBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>
+      <span id="startLabel"></span>
+    </button>
+    <a class="btn btn-secondary" id="view3dLink" href="viewer.html"></a>
+  </div>
+  <ul class="tips" id="tips"></ul>
+</section>
+
+<section class="sheet" id="bootSheet" hidden>
+  <img class="cover" src="assets/pages/cover.jpg" alt="" onerror="this.style.display='none'"/>
+  <h1 id="bootLabel" style="font-size:24px"></h1>
+  <div class="boot-progress"><div class="bar"><span id="bootBar"></span></div><small id="bootPct"></small></div>
+</section>
+
+<section class="sheet" id="errorSheet" hidden>
+  <div class="err-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><path d="M1 1l22 22"/></svg>
+  </div>
+  <h1 id="errTitle" style="font-size:26px"></h1>
+  <p class="msg" id="errMsg"></p>
+  <div class="stack">
+    <button class="btn btn-primary" id="retryBtn"></button>
+    <a class="btn btn-secondary" id="errView3d" href="viewer.html"></a>
+  </div>
+</section>
+
+<div id="dbg"></div>
+<audio id="narration" preload="auto"></audio>
+
+<script src="config.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./libs/three.js-r132/build/three.module.js",
+    "three/addons/": "./libs/three.js-r132/examples/jsm/"
+  }
+}
+</script>
+<script src="./libs/mindar/mindar-image-three.prod.js"></script>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let lang = params.get("lang") || localStorage.getItem("lang") || "en";
+if (!CONFIG.languages.some(l => l.code === lang)) lang = CONFIG.languages[0].code;
+let T = CONFIG.ui[lang] || CONFIG.ui.en;
+
+const audio = $("narration");
+let sceneEl = null, renderer = null, scene = null, camera = null;
+let mindar = null;
+let activePage = null, muted = false;
+let wantPlay = false;
+
+// three + mindar 从全局 UMD 构建里拿
+const THREE = window.MINDAR.IMAGE.THREE;
+const MindARThree = window.MINDAR.IMAGE.MindARThree;
+
+const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+const { DRACOLoader } = await import("three/addons/loaders/DRACOLoader.js");
+
+// ---------- 文案 / 语言 ----------
+function applyStrings() {
+  T = CONFIG.ui[lang] || CONFIG.ui.en;
+  document.documentElement.lang = lang === "bm" ? "ms" : lang;
+  document.title = CONFIG.bookTitle + " · AR";
+  $("startTitle").textContent = CONFIG.bookTitle;
+  $("startSub").textContent = T.sub;
+  $("startLabel").textContent = T.start;
+  $("view3dLink").textContent = T.view;
+  $("view3dLink").href = "viewer.html?page=" + (CONFIG.targetMap[0] || 1) + "&lang=" + lang;
+  $("errView3d").textContent = T.errView3d;
+  $("errView3d").href = "viewer.html?lang=" + lang;
+  $("retryBtn").textContent = T.retry;
+  $("replayLabel").textContent = T.replay;
+  $("resetLabel").textContent = T.reset;
+  $("modelLabel").textContent = T.loading;
+  $("tips").innerHTML = T.tips.map(x => `<li>${x}</li>`).join("");
+  $("homeBtn").href = "index.html?lang=" + lang;
+
+  const chips = $("langChips");
+  chips.innerHTML = `<p class="legend">${T.pickLang}</p>`;
+  CONFIG.languages.forEach(L => {
+    const b = document.createElement("button");
+    b.className = "chip" + (L.code === lang ? " active" : "");
+    b.textContent = L.native;
+    b.onclick = () => { lang = L.code; localStorage.setItem("lang", lang); applyStrings(); if (activePage) playNarration(activePage); prefetchAudio(); };
+    chips.appendChild(b);
+  });
+
+  const sel = $("langSelect");
+  sel.innerHTML = CONFIG.languages.map(L =>
+    `<option value="${L.code}" ${L.code === lang ? "selected" : ""}>${L.label}</option>`).join("");
+  sel.onchange = () => { lang = sel.value; localStorage.setItem("lang", lang); applyStrings(); if (activePage) playNarration(activePage); prefetchAudio(); };
+
+  updatePlayUI();
+}
+
+function showSheet(id) {
+  ["startSheet", "bootSheet", "errorSheet"].forEach(s => { $(s).hidden = (s !== id); });
+}
+
+function showBadge(n) {
+  const b = $("pageBadge");
+  if (n == null) { b.classList.add("off"); return; }
+  const page = CONFIG.pages[n - 1];
+  b.textContent = T.tipReady.replace("{n}", n) + (page ? " · " + page.content[lang].title : "");
+  b.classList.remove("off");
+}
+function setScanHint(on) {
+  const h = $("hint");
+  if (on) { h.textContent = "🔍 " + T.tipIdle; h.classList.remove("off"); }
+  else h.classList.add("off");
+}
+let vfTimer = 0;
+function setViewfinder(on) {
+  const v = $("viewfinder");
+  if (!v) return;
+  clearTimeout(vfTimer);
+  if (on) {
+    v.hidden = false;
+    requestAnimationFrame(() => v.classList.remove("dim"));
+  } else {
+    v.classList.add("dim");
+    vfTimer = setTimeout(() => { if (v.classList.contains("dim")) v.hidden = true; }, 260);
+  }
+}
+function setModelLoading(on) { $("modelLoading").hidden = !on; }
+
+// ---------- 音频 ----------
+function playNarration(pageNo) {
+  const p = CONFIG.pages[pageNo - 1];
+  const src = p && p.audio[lang];
+  if (!src) return;
+  wantPlay = true;
+
+  const start = () => { if (wantPlay && !muted) audio.play().catch(() => {}); };
+
+  if (audio.getAttribute("src") === src) {
+    audio.currentTime = 0;
+    start();
+    updatePlayUI();
+    return;
+  }
+  audio.pause();
+  audio.src = src;
+  audio.load();
+  let fired = false;
+  const once = () => { if (fired) return; fired = true; audio.removeEventListener("canplay", once); audio.removeEventListener("loadeddata", once); start(); };
+  audio.addEventListener("canplay", once);
+  audio.addEventListener("loadeddata", once);
+  setTimeout(() => { if (!fired) { fired = true; start(); } }, 400);
+  updatePlayUI();
+}
+
+function prefetchAudio() {
+  const list = CONFIG.pages.map(p => p.audio && p.audio[lang]).filter(Boolean);
+  let i = 0;
+  (function next() {
+    if (i >= list.length) return;
+    const u = list[i++];
+    fetch(u, { cache: "force-cache" }).catch(() => {}).finally(() => setTimeout(next, 120));
+  })();
+}
+function updatePlayUI() {
+  const playing = !audio.paused && !audio.ended;
+  const pauseIcon = document.querySelector(".i-pause");
+  const playIcon = document.querySelector(".i-play");
+  if (pauseIcon) pauseIcon.style.display = playing ? "" : "none";
+  if (playIcon) playIcon.style.display = playing ? "none" : "";
+  $("playLabel").textContent = playing ? T.pause : T.play;
+}
+
+// ---------- 模型：锁定在识别到的书页上 ----------
+const cache = new Map();   // pageNo -> { wrapper, model, mixer, clips, anim }
+let currentItem = null;
+let shownPage = 0;
+const USE_LRU = 2;         // 内存里最多同时保留 2 个模型
+
+// 手势：绕模型旋转 + 捏合缩放
+let az = 0, elv = 0, zoom = 1, lastTouch = 0;
+const ZOOM_MIN = 0.45, ZOOM_MAX = 3.0;
+
+function applyPivot(item) {
+  if (!item) return;
+  item.wrapper.rotation.set(elv * Math.PI / 180, az * Math.PI / 180, 0);
+  item.wrapper.scale.setScalar(zoom);
+}
+
+let dracoLoader = null, gltfLoader = null;
+function getLoader() {
+  if (gltfLoader) return gltfLoader;
+  dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath("./libs/three.js-r132/examples/js/libs/draco/gltf/");
+  gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+  return gltfLoader;
+}
+
+// 把模型按包围盒归一化到“书页宽度”的固定比例，避免每页大小不一
+function normalizeModel(model, pageData) {
+  const box = new THREE.Box3().setFromObject(model);
+  if (box.isEmpty()) return;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  // config.scale = 0.5 时，模型最大边约等于 0.9 个目标图宽度
+  const s = (0.9 / maxDim) * (pageData.scale / 0.5);
+  model.scale.setScalar(s);
+  model.position.set(-center.x * s, -center.y * s, -center.z * s);
+}
+
+function disposeItem(item) {
+  if (!item) return;
+  try {
+    if (item.mixer) item.mixer.stopAllAction();
+    item.wrapper.parent && item.wrapper.parent.remove(item.wrapper);
+    item.model.traverse(o => {
+      if (o.isMesh) {
+        o.geometry && o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          if (!m) return;
+          Object.values(m).forEach(v => { if (v && v.isTexture) v.dispose(); });
+          m.dispose && m.dispose();
+        });
+      }
+    });
+  } catch (e) { console.warn("dispose", e); }
+}
+
+function trimCache(keepPage) {
+  if (cache.size <= USE_LRU) return;
+  for (const [pageNo, item] of cache) {
+    if (pageNo === keepPage || pageNo === shownPage) continue;
+    disposeItem(item);
+    cache.delete(pageNo);
+    break;
+  }
+}
+
+function loadPageModel(pageNo) {
+  const pageData = CONFIG.pages[pageNo - 1];
+  const anchor = anchors[pageNo - 1];
+  if (!pageData || !anchor) return Promise.reject(new Error("no page"));
+
+  return new Promise((resolve, reject) => {
+    getLoader().load(
+      pageData.model,
+      (gltf) => {
+        const model = gltf.scene;
+        normalizeModel(model, pageData);
+
+        const wrapper = new THREE.Group();         // 手势旋转 / 缩放
+        wrapper.position.set(...pageData.position);
+        wrapper.add(model);
+        anchor.group.add(wrapper);
+
+        const mixer = new THREE.AnimationMixer(model);
+        const clips = gltf.animations || [];
+        const speed = CONFIG.animSpeed || 1;
+        clips.forEach(c => {
+          const a = mixer.clipAction(c);
+          a.loop = THREE.LoopRepeat;
+          a.timeScale = speed;
+        });
+
+        const item = { wrapper, model, mixer, clips };
+        cache.set(pageNo, item);
+        trimCache(pageNo);
+        resolve(item);
+      },
+      (ev) => {
+        if (ev && ev.total) {
+          const pct = Math.round(ev.loaded / ev.total * 100);
+          $("modelLabel").textContent = T.loading + " " + pct + "%";
+        }
+      },
+      (err) => { console.error("model load failed", pageNo, err); reject(err); }
+    );
+  });
+}
+
+function playAnim(item) {
+  if (CONFIG.animClip < 0) return;
+  item.clips.forEach(c => item.mixer.clipAction(c).reset().play());
+}
+
+function showItem(pageNo) {
+  cache.forEach((it, key) => { it.wrapper.visible = (key === pageNo); });
+  const item = cache.get(pageNo);
+  if (!item) return;
+  item.wrapper.visible = true;
+  if (CONFIG.animClip < 0) return;
+  item.clips.forEach(c => {
+    const a = item.mixer.clipAction(c);
+    if (!a.isRunning()) a.reset().play();
+  });
+}
+
+// ---------- 识别 ----------
+let hideTimer = 0, wasHidden = true;
+const anchors = [];
+
+function resetView(item) {
+  az = 0; elv = 0; zoom = 1;
+  applyPivot(item);
+}
+
+async function onFound(ai) {
+  const pageNo = CONFIG.targetMap[ai];
+  if (!pageNo) return;
+  clearTimeout(hideTimer);
+  setScanHint(false);
+  setViewfinder(false);
+  $("controls").classList.remove("off");
+
+  const fresh = (pageNo !== shownPage) || wasHidden;
+  wasHidden = false;
+  activePage = pageNo;
+
+  showBadge(pageNo);
+
+  let item = cache.get(pageNo);
+  if (!item) {
+    setModelLoading(true);
+    $("modelLabel").textContent = T.loading;
+    try {
+      item = await loadPageModel(pageNo);
+    } catch (e) {
+      setModelLoading(false);
+      showBadge(null);
+      $("hint").textContent = "⚠️ " + T.tipMissing.replace("{n}", pageNo);
+      $("hint").classList.remove("off");
+      return;
+    }
+    setModelLoading(false);
+  }
+
+  // 换页才重播旁白；同页重新识别则接着听
+  if (pageNo !== shownPage) {
+    shownPage = pageNo;
+    playNarration(pageNo);
+    resetView(item);
+  } else if (wantPlay && !muted && audio.paused && audio.src) {
+    audio.play().catch(() => {});
+  }
+  if (fresh) { az = 0; elv = 0; zoom = 1; }
+  applyPivot(item);
+  showItem(pageNo);
+}
+
+function onLost(ai) {
+  const pageNo = CONFIG.targetMap[ai];
+  if (!pageNo || activePage !== pageNo) return;
+  activePage = null;
+  showBadge(null);
+  setModelLoading(false);
+
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (activePage) return;              // 页面又回来了，本次丢失忽略
+    cache.forEach(it => { it.wrapper.visible = false; });
+    audio.pause();
+    wasHidden = true;
+    setScanHint(true);
+    setViewfinder(true);
+    $("controls").classList.add("off");
+  }, 500);
+}
+
+// ---------- 相机画面尺寸修正 ----------
+function refit() {
+  if (!renderer || !camera) return;
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+
+// ---------- 启动 ----------
+function showError(e) {
+  console.error("[AR]", e);
+  const code = (e && (e.error || e.name || e.message)) || "ERROR";
+  document.body.setAttribute("data-err", code);
+  $("topbar").hidden = true;
+  setScanHint(false);
+  const vf = $("viewfinder");
+  vf.hidden = true; vf.classList.add("dim");
+  $("controls").classList.add("off");
+  $("errTitle").textContent = T.errTitle;
+  $("errMsg").innerHTML = T.errBody +
+    "<br><small style='display:block;margin-top:10px;opacity:.65;font-family:ui-monospace,monospace'>" + code + "</small>";
+  showSheet("errorSheet");
+}
+
+let arReady = false;
+async function startAR() {
+  const okHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (location.protocol !== "https:" && !okHost) return showError(new Error("INSECURE_CONTEXT"));
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showError(new Error("NotFoundError"));
+
+  showSheet("bootSheet");
+  $("bootLabel").textContent = T.bootTarget;
+  $("bootBar").style.width = "60%";
+  $("bootPct").textContent = "60%";
+
+  // 相机迟迟不出画面时给出明确提示，而不是一直干等（含相机授权等待）
+  const watchdog = setTimeout(() => {
+    if (arReady) return;
+    const v = document.querySelector("#ar-container video");
+    if (v && v.videoWidth > 0) return;
+    showError(new Error("CAMERA_START_TIMEOUT"));
+  }, 18000);
+  window.__arWatchdog = watchdog;
+
+  // 在点击手势里解锁音频，否则自动播放会被拦
+  try {
+    const warm = CONFIG.pages[0] && CONFIG.pages[0].audio[lang];
+    if (warm) {
+      audio.src = warm; audio.currentTime = 0;
+      const pr = audio.play();
+      if (pr && pr.then) pr.then(() => { audio.pause(); audio.currentTime = 0; }).catch(() => {});
+    }
+  } catch (e) {}
+
+  try {
+    if (!renderer) {
+      mindar = new MindARThree({
+        container: document.querySelector("#ar-container"),
+        imageTargetSrc: "assets/targets/target1.mind",
+        maxTrack: 1,
+        uiLoading: "no", uiScanning: "no", uiError: "no"
+      });
+      scene = mindar.scene;
+      camera = mindar.camera;
+      renderer = mindar.renderer;
+
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+      const d1 = new THREE.DirectionalLight(0xffffff, 1.0); d1.position.set(1, 2, 2); scene.add(d1);
+      const d2 = new THREE.DirectionalLight(0xffffff, 0.45); d2.position.set(-2, 1, -1); scene.add(d2);
+
+      CONFIG.pages.forEach((p, i) => {
+        const anchor = mindar.addAnchor(i);
+        anchors[i] = anchor;
+        anchor.onTargetFound = () => onFound(i);
+        anchor.onTargetLost = () => onLost(i);
+      });
+
+      const clock = new THREE.Clock();
+      renderer.setAnimationLoop(() => {
+        const dt = clock.getDelta();
+        cache.forEach(it => { if (it.wrapper.visible && it.mixer) it.mixer.update(dt); });
+        renderer.render(scene, camera);
+      });
+    }
+
+    await mindar.start();
+    arReady = true;
+    refit();
+    [300, 800, 1600].forEach(t => setTimeout(refit, t));
+
+    // 相机 video 尺寸稳定后铺满
+    const v = document.querySelector("#ar-container video");
+    if (v) { v.muted = true; v.play().catch(() => {}); }
+
+    showSheet(null);
+    $("topbar").hidden = false;
+    setViewfinder(true);
+    setScanHint(true);
+    prefetchAudio();
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// ---------- 手势 ----------
+const stage = $("ar-container");
+const pointers = new Map();
+let pinchStart = 0, zoomStart = 1, dragPrev = null;
+
+function currentPivot() { return cache.get(shownPage) || null; }
+function spread() {
+  const a = [...pointers.values()];
+  if (a.length < 2) return 0;
+  return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+}
+function onUI(e) {
+  const t = e.target;
+  return !!(t && t.closest && t.closest("#topbar, #controls, #hint, .viewfinder, .sheet, button, select, a"));
+}
+
+stage.addEventListener("pointerdown", e => {
+  if (onUI(e)) return;
+  const item = currentPivot();
+  if (!item) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) { pinchStart = spread(); zoomStart = zoom; }
+  dragPrev = { x: e.clientX, y: e.clientY };
+  lastTouch = performance.now();
+  try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+});
+
+stage.addEventListener("pointermove", e => {
+  const item = currentPivot();
+  if (!item || !pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastTouch = performance.now();
+
+  if (pointers.size >= 2) {
+    const d = spread();
+    if (pinchStart > 0 && d > 0) {
+      zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomStart * (d / pinchStart)));
+      applyPivot(item);
+    }
+    return;
+  }
+  if (dragPrev) {
+    az += (e.clientX - dragPrev.x) * 0.32;
+    elv += (e.clientY - dragPrev.y) * 0.22;
+    elv = Math.max(-60, Math.min(60, elv));
+    dragPrev = { x: e.clientX, y: e.clientY };
+    applyPivot(item);
+  }
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+
+function pointerUp(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStart = 0;
+  if (pointers.size === 0) dragPrev = null;
+  lastTouch = performance.now();
+}
+stage.addEventListener("pointerup", pointerUp);
+stage.addEventListener("pointercancel", pointerUp);
+stage.addEventListener("pointerleave", pointerUp);
+
+stage.addEventListener("wheel", e => {
+  const item = currentPivot();
+  if (!item) return;
+  e.preventDefault();
+  zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom * (1 - Math.sign(e.deltaY) * 0.08)));
+  applyPivot(item);
+  lastTouch = performance.now();
+}, { passive: false });
+
+// ---------- 控制条 ----------
+["play", "pause", "ended"].forEach(ev => audio.addEventListener(ev, updatePlayUI));
+
+document.addEventListener("pointerdown", () => {
+  if (wantPlay && activePage && audio.paused && !muted) audio.play().catch(() => {});
+}, { passive: true });
+
+$("playBtn").onclick = () => {
+  if (!activePage) return;
+  if (audio.ended) playNarration(activePage);
+  else if (audio.paused) { wantPlay = true; audio.play().catch(() => {}); }
+  else { wantPlay = false; audio.pause(); }
+  updatePlayUI();
+};
+$("replayBtn").onclick = () => { if (activePage) playNarration(activePage); };
+$("resetBtn").onclick = () => { const item = currentPivot(); az = 0; elv = 0; zoom = 1; applyPivot(item); };
+$("muteBtn").onclick = () => {
+  muted = !muted; audio.muted = muted;
+  $("muteBtn").setAttribute("aria-pressed", muted);
+  $("muteOn").style.display = muted ? "none" : "";
+  $("muteOff").style.display = muted ? "" : "none";
+};
+$("retryBtn").onclick = startAR;
+$("startBtn").onclick = startAR;
+$("hint").onclick = () => {
+  const v = document.querySelector("#ar-container video");
+  if (v) v.play().catch(() => {});
+};
+
+window.addEventListener("orientationchange", () => setTimeout(refit, 300));
+window.addEventListener("resize", () => setTimeout(refit, 200));
+document.addEventListener("visibilitychange", () => { if (document.hidden) audio.pause(); });
+
+// ---------- 调试面板 ----------
+const dbgEl = $("dbg");
+if (params.get("debug") === "1") {
+  dbgEl.style.display = "block";
+  // 调试用：可在控制台里手动触发识别流程（无相机时也能测模型加载）
+  window.__ar = { onFound, onLost, cache, showItem };
+  setInterval(() => {
+    const v = document.querySelector("#ar-container video");
+    let out = "found " + (activePage || "-") + "  video " + (v ? v.videoWidth + "x" + v.videoHeight : "-");
+    const item = currentPivot();
+    if (item) {
+      const box = new THREE.Box3().setFromObject(item.wrapper);
+      const size = box.getSize(new THREE.Vector3());
+      out += "\nscale " + item.model.scale.x.toFixed(3) +
+             "\nbb " + size.x.toFixed(2) + " " + size.y.toFixed(2) + " " + size.z.toFixed(2) +
+             "\naz " + az.toFixed(0) + " el " + elv.toFixed(0) + " zoom " + zoom.toFixed(2);
+    }
+    dbgEl.textContent = out;
+  }, 700);
+}
+
+applyStrings();
+</script>
+</body>
+</html>
