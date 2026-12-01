@@ -16,10 +16,12 @@
             position:fixed;inset:0;overscroll-behavior:none;font-size:18px}
 
   [hidden]{display:none!important}
-  #ar-container{position:fixed;inset:0;z-index:1;background:#000;touch-action:none}
-  #ar-container video,#ar-container canvas{position:absolute;top:0;left:0;width:100%!important;height:100%!important;
-            object-fit:cover;display:block}
-  #ar-container canvas{z-index:2}
+  /* MindAR computes the exact camera size itself (cover + centred, projection matched).
+     Any !important width/height here breaks that maths and pushes the feed off-centre. */
+  #ar-container{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:1;
+            background:#000;touch-action:none;overflow:hidden}
+  #ar-container video{position:absolute;display:block;background:#000}
+  #ar-container canvas{position:absolute;display:block;z-index:2}
 
   .icon-btn{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:50%;
         border:1px solid var(--glass-line);background:var(--glass);backdrop-filter:blur(14px);
@@ -551,6 +553,17 @@ async function onFound(ai) {
   if (fresh) { az = 0; elv = 0; zoom = 1; }
   applyPivot(item);
   showItem(pageNo);
+  prefetchNeighbours(pageNo);
+}
+
+// 翻到某页后，优先把相邻两页放进缓存 → 下次翻页几乎秒出
+function prefetchNeighbours(n) {
+  if (navigator.connection && navigator.connection.saveData) return;
+  [n + 1, n - 1].forEach(k => {
+    if (k < 1 || k > CONFIG.pages.length || cache.has(k) || pendingLoads.has(k)) return;
+    const p = CONFIG.pages[k - 1];
+    if (p) fetch(p.model, { cache: "force-cache" }).catch(() => {});
+  });
 }
 
 function onLost(ai) {
@@ -573,7 +586,11 @@ function onLost(ai) {
 }
 
 // ---------- 相机画面尺寸修正 ----------
+// 交给 MindAR 自己算（它会把 video 拉成 cover 并保持投影一致），不要再手动改 aspect/fov，
+// 否则相机画面会偏移、模型和书页对不上。
 function refit() {
+  if (!mindar) return;
+  try { mindar.resize(); return; } catch (e) {}
   if (!renderer || !camera) return;
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -597,6 +614,51 @@ function showError(e) {
 }
 
 let arReady = false;
+let camWatchTimer = 0;
+let restartingCam = false;
+
+function cameraEl() { return document.querySelector("#ar-container video"); }
+
+// 手机常见问题：切到别的 App 再回来 / 浏览器回收相机 → 画面全黑。
+// 这里每 1.2 秒检查一次：视频被暂停就重新 play，track 已结束就整块重启相机。
+function startCameraWatch() {
+  clearInterval(camWatchTimer);
+  camWatchTimer = setInterval(() => {
+    if (restartingCam) return;
+    const v = cameraEl();
+    if (!v) return;
+    if (document.hidden) return;
+    const tracks = v.srcObject && v.srcObject.getVideoTracks ? v.srcObject.getVideoTracks() : [];
+    const dead = tracks.length === 0 || tracks.every(t => t.readyState === "ended");
+    if (dead && arReady) { restartCamera(); return; }
+    if (v.paused && arReady) v.play().catch(() => {});
+    const r = v.getBoundingClientRect();
+    if (v.videoWidth && (r.width < 2 || r.height < 2)) refit();   // 尺寸掉了就重算一次
+  }, 1200);
+}
+
+async function restartCamera() {
+  if (restartingCam || !mindar) return;
+  restartingCam = true;
+  arReady = false;
+  try {
+    if ($("hint")) { $("hint").textContent = T.bootCamera; $("hint").classList.remove("off"); }
+    try { mindar.stop(); } catch (e) {}
+    await new Promise(r => setTimeout(r, 400));
+    await mindar.start();
+    arReady = true;
+    refit();
+    [300, 900, 1800].forEach(t => setTimeout(refit, t));
+    const v = cameraEl();
+    if (v) { v.muted = true; v.setAttribute("playsinline", ""); v.play().catch(() => {}); }
+    setScanHint(true);
+  } catch (e) {
+    console.warn("[AR] camera restart failed", e);
+    showError(e);
+  } finally {
+    restartingCam = false;
+  }
+}
 
 // 真实的启动进度：先自己把 tracker 拉下来（带百分比），MindAR 随后直接用缓存
 function setBoot(label, frac, note) {
@@ -697,11 +759,21 @@ async function startAR() {
     clearTimeout(watchdog);
     setBoot(T.bootCamera, 1);
     refit();
-    [300, 800, 1600].forEach(t => setTimeout(refit, t));
+    [300, 800, 1600, 3000].forEach(t => setTimeout(refit, t));
 
-    // 相机 video 尺寸稳定后铺满
+    // 相机 video：有的手机首次 play() 会被拦或在切后台后停住 → 连续重试几次
     const v = document.querySelector("#ar-container video");
-    if (v) { v.muted = true; v.play().catch(() => {}); }
+    if (v) {
+      v.muted = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+      let tries = 0;
+      const kick = () => {
+        if (!v.isConnected) return;
+        v.play().catch(() => {});
+        if (v.paused && tries++ < 8) setTimeout(kick, 400);
+      };
+      kick();
+    }
+    startCameraWatch();
 
     showSheet(null);
     $("topbar").hidden = false;
@@ -875,7 +947,24 @@ $("hint").onclick = async () => {
 
 window.addEventListener("orientationchange", () => setTimeout(refit, 300));
 window.addEventListener("resize", () => setTimeout(refit, 200));
-document.addEventListener("visibilitychange", () => { if (document.hidden) audio.pause(); });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", () => setTimeout(refit, 150));
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    audio.pause();
+    return;
+  }
+  // 回到前台：先把视频叫醒，尺寸重算，必要时由 watch 触发重启
+  const v = cameraEl();
+  if (v) v.play().catch(() => {});
+  setTimeout(refit, 250);
+});
+window.addEventListener("pageshow", () => {
+  const v = cameraEl();
+  if (v) v.play().catch(() => {});
+  setTimeout(refit, 300);
+});
 
 // ---------- 调试面板 ----------
 const dbgEl = $("dbg");
