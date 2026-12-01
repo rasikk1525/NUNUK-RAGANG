@@ -113,6 +113,35 @@
 </style>
 </head>
 <body>
+<div id="fatal" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:999;background:#7a1d1d;
+     color:#fff;font:500 13px/1.45 system-ui,sans-serif;padding:10px 12px;border-radius:10px;
+     box-shadow:0 8px 24px rgba(0,0,0,.5)">
+  <b>⚠️ Page error</b><br><span id="fatalMsg"></span>
+  <button onclick="location.reload()" style="margin-top:8px;display:block;width:100%;padding:8px;
+     border:0;border-radius:8px;background:#fff;color:#7a1d1d;font:600 13px system-ui">Reload page</button>
+</div>
+<script>
+(function(){
+  function show(msg){
+    var el=document.getElementById('fatal');
+    if(!el || !el.hidden) return;
+    el.hidden=false;
+    var m=document.getElementById('fatalMsg');
+    if(m) m.textContent=String(msg).slice(0,240);
+  }
+  window.addEventListener('error', function(e){
+    if(e && e.target && e.target.tagName==='VIDEO') return;
+    var where = e && e.filename ? ' @' + e.filename.split('/').pop() + ':' + (e.lineno||0) : '';
+    show((e && e.message ? e.message : 'Script error') + where);
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){
+    var r=e && e.reason; show('Async error: ' + ((r && (r.message||r)) || 'unknown'));
+  });
+  setTimeout(function(){
+    if(!window.__nrReady) show('Page script did not start (module blocked or network failure). Pull to refresh.');
+  }, 6000);
+})();
+</script>
 
 <div id="ar-container"></div>
 
@@ -140,7 +169,7 @@
   <div class="ctl">
     <button class="icon-btn" id="replayBtn" aria-label="replay">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/></svg>
-    </button><span id="replayLabel"></span>
+    </button><span id="replayLabel">Replay</span>
   </div>
   <div class="ctl">
     <button class="icon-btn big" id="playBtn" aria-label="pause">
@@ -151,7 +180,7 @@
   <div class="ctl">
     <button class="icon-btn" id="resetBtn" aria-label="reset">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg>
-    </button><span id="resetLabel"></span>
+    </button><span id="resetLabel">Reset</span>
   </div>
 </footer>
 
@@ -161,16 +190,19 @@
   </a>
   <img class="cover" src="assets/pages/cover.jpg" alt="Nunuk Ragang cover" onerror="this.style.display='none'"/>
   <h1 id="startTitle">Nunuk Ragang</h1>
-  <p class="sub" id="startSub"></p>
+  <p class="sub" id="startSub">Scan the pages of this book to bring each scene to life.</p>
   <div class="chips" id="langChips"></div>
   <div class="stack">
     <button class="btn btn-primary" id="startBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>
-      <span id="startLabel"></span>
+      <span id="startLabel">Start AR</span>
     </button>
-    <a class="btn btn-secondary" id="view3dLink" href="viewer.html"></a>
+    <a class="btn btn-secondary" id="view3dLink" href="viewer.html">Preview the 3D model</a>
   </div>
-  <ul class="tips" id="tips"></ul>
+  <ul class="tips" id="tips">
+    <li>Point your camera at a page of the book.</li>
+    <li>Keep the whole page inside the frame.</li>
+  </ul>
 </section>
 
 <section class="sheet" id="bootSheet" hidden>
@@ -186,8 +218,8 @@
   <h1 id="errTitle" style="font-size:26px"></h1>
   <p class="msg" id="errMsg"></p>
   <div class="stack">
-    <button class="btn btn-primary" id="retryBtn"></button>
-    <a class="btn btn-secondary" id="errView3d" href="viewer.html"></a>
+    <button class="btn btn-primary" id="retryBtn">Try again</button>
+    <a class="btn btn-secondary" id="errView3d" href="viewer.html">Preview the 3D model</a>
   </div>
 </section>
 
@@ -782,7 +814,7 @@ async function startAR() {
     setViewfinder(true);
     setScanHint(true);
     prefetchAudio();
-    queuePrefetchAll();
+    prefetchNeighbours(1);   // 只预取相邻页，避免一次拉 29MB
   } catch (e) {
     showError(e);
   }
@@ -990,6 +1022,7 @@ if (params.get("debug") === "1") {
 }
 
 applyStrings();
+window.__nrReady = true;
 </script>
 </body>
 </html>
