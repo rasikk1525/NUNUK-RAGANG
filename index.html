@@ -514,8 +514,9 @@
     x.fillText(new Date().toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" }), 1000, 942);
 
     // 署名线
+    const SIGN = (CONFIG.certSign && CONFIG.certSign.name) || "GRUP 14";
     x.strokeStyle = brown; x.lineWidth = 2;
-    [[560, "GRUP 14"], [1440, T.quizMedal]].forEach(([cx, label]) => {
+    [[560, SIGN], [1440, T.quizMedal]].forEach(([cx, label]) => {
       x.beginPath(); x.moveTo(cx - 180, 1120); x.lineTo(cx + 180, 1120); x.stroke();
       x.fillStyle = brown; x.font = "bold 24px Georgia";
       x.fillText(label, cx, 1160);

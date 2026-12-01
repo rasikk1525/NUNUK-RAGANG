@@ -16,69 +16,71 @@ const CONFIG = {
   ],
 
   // target1.mind 里按编译顺序排好的 12 个目标
-  targetMap: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-  // GLB 里的动画片段编号（-1 = 不播放）
+  targetMap: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],  // GLB 里的动画片段编号（-1 = 不播放）
   animClip: 0,
   animSpeed: 0.6,
 
+  // 证书签名（左侧署名 + 右侧称号）— 只在这里改名字即可
+  certSign: { name: "GRUP 14", role: "Universiti Malaysia Sabah" },
+
   // 12 页：模型 / 语音 / 画面 / 三语文案
   pages: [
-    { page: 1,  model: "assets/models/page1.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 1,  model: "assets/models/page1.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The Giant Tree of Nunuk Ragang", text: "Thousands of years ago, there stood a giant fig tree called Nunuk Ragang." },
         ms: { title: "Pokok Gergasi Nunuk Ragang",     text: "Beribu-ribu tahun dahulu, terdapat sebuah pokok ara gergasi bernama Nunuk Ragang." },
         ds: { title: "E Nunuk Ragang om E Manuk Tandaa Osonduh", text: "Pipiro neribo taun di nakatalib waro et iso o poon do kayu." } } },
-    { page: 2,  model: "assets/models/page2.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 2,  model: "assets/models/page2.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The First Humans", text: "One day, the Magical Rooster scratched the ground and the first humans appeared." },
         ms: { title: "Manusia Pertama",  text: "Pada suatu hari, Ayam Jantan Sakti mengkais tanah dan muncul manusia pertama." },
         ds: { title: "Tulun Pertama",    text: "Insan tadau et tandaa tagayo om esunduh mangakai ngakai dit tanah." } } },
-    { page: 3,  model: "assets/models/page3.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 3,  model: "assets/models/page3.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Life at Nunuk Ragang", text: "The early settlers lived peacefully under the big fig tree and shared food together." },
         ms: { title: "Kehidupan di Nunuk Ragang", text: "Para penduduk awal hidup dengan aman di bawah pokok ara besar dan berkongsi makanan bersama." },
         ds: { title: "Kinoyon di Nunuk Ragang",   text: "Iko tulun nababayo noh gompion do pomorohon di poon om mongorion do kanon." } } },
-    { page: 4,  model: "assets/models/page4.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 4,  model: "assets/models/page4.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The Village Leaders", text: "Wise elders became leaders to guide the community and keep peace." },
         ms: { title: "Ketua Kampung",       text: "Orang tua yang bijak menjadi pemimpin untuk membimbing masyarakat dan menjaga keamanan." },
         ds: { title: "Tuguvou do Kg",        text: "E tinaa' noh om pomonduk do tulun, mongorion do kapaiasan." } } },
-    { page: 5,  model: "assets/models/page5.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 5,  model: "assets/models/page5.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Farming and Hunting", text: "The people grew crops and hunted animals to feed their families." },
         ms: { title: "Bertani dan Memburu", text: "Masyarakat menanam tanaman dan memburu haiwan untuk memberi makan keluarga." },
         ds: { title: "Momopog om Manangay", text: "Iko tulun momopog do tanom om manangay do binatang pinakanon." } } },
-    { page: 6,  model: "assets/models/page6.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 6,  model: "assets/models/page6.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Traditional Rituals", text: "They held special rituals to thank the spirits and the land for blessings." },
         ms: { title: "Upacara Tradisional", text: "Mereka mengadakan upacara khas untuk berterima kasih kepada roh dan tanah atas rezeki." },
         ds: { title: "Bobohizan",           text: "Iko bobohizan mamantai upacara, momianan do kaanu di pomorohon." } } },
-    { page: 7,  model: "assets/models/page7.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 7,  model: "assets/models/page7.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Making Handicrafts", text: "Men and women made beautiful baskets, cloths and tools from natural materials." },
         ms: { title: "Membuat Kraftangan", text: "Lelaki dan wanita membuat bakul, kain dan alatan yang cantik daripada bahan semula jadi." },
         ds: { title: "Monggawai Kraf",     text: "Iko tulun monggawai sorompon, kain om alatan mantad kayu om bambu." } } },
-    { page: 8,  model: "assets/models/page8.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 8,  model: "assets/models/page8.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Stories and Songs",  text: "Elders told stories and sang folk songs to pass knowledge to children." },
         ms: { title: "Cerita dan Lagu",    text: "Orang tua bercerita dan menyanyi lagu rakyat untuk menyampaikan ilmu kepada kanak-kanak." },
         ds: { title: "Rinait om Lagu",     text: "E tinaa' momorinait om mongorol lagu, mokoinsan do anak-anak." } } },
-    { page: 9,  model: "assets/models/page9.glb",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 9,  model: "assets/models/page9.glb?v=q25",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Time to Separate",   text: "As the community grew bigger, they decided to split and find new homes." },
         ms: { title: "Masa Berpisah",      text: "Apabila masyarakat semakin besar, mereka memutuskan untuk berpisah dan mencari rumah baru." },
         ds: { title: "Momisok",            text: "Pogosu do tulun, nokomisiok om mangalai do pogianon baru." } } },
-    { page: 10, model: "assets/models/page10.glb", scale: 0.5, position: [0, 0, 0.1],
+    { page: 10, model: "assets/models/page10.glb?v=q25", scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The Journey Begins", text: "Groups left Nunuk Ragang and travelled to different parts of Sabah." },
         ms: { title: "Perjalanan Bermula", text: "Kumpulan-kumpulan meninggalkan Nunuk Ragang dan mengembara ke seluruh Sabah." },
         ds: { title: "Ponongou",           text: "Iko pomogunan nokopuang mantad Nunuk Ragang, ponongou ko Sabah." } } },
-    { page: 11, model: "assets/models/page11.glb", scale: 0.5, position: [0, 0, 0.1],
+    { page: 11, model: "assets/models/page11.glb?v=q25", scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "New Settlements",  text: "Each group built new villages and kept their Kadazan-Dusun culture alive." },
         ms: { title: "Penempatan Baru",  text: "Setiap kumpulan membina kampung baru dan mengekalkan budaya Kadazan-Dusun." },
         ds: { title: "Pogianon Baru",    text: "Iko pomogunan mumban kampung baru, mongorion do budaya Kadazan Dusun." } } },
-    { page: 12, model: "assets/models/page12.glb", scale: 0.5, position: [0, 0, 0.1],
+    { page: 12, model: "assets/models/page12.glb?v=q25", scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Our Heritage",   text: "Nunuk Ragang remains the important birthplace of the Kadazan-Dusun people of Sabah." },
         ms: { title: "Warisan Kita",   text: "Nunuk Ragang kekal sebagai tempat kelahiran penting masyarakat Kadazan-Dusun di Sabah." },
@@ -403,3 +405,4 @@ CONFIG.ui = {
     ],
   },
 };
+
