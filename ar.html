@@ -377,7 +377,9 @@ function normalizeModel(model, pageData) {
   // config.scale = 0.5 时，模型最大边约等于 0.9 个目标图宽度
   const s = (0.9 / maxDim) * (pageData.scale / 0.5);
   model.scale.setScalar(s);
-  model.position.set(-center.x * s, -center.y * s, -center.z * s);
+  // 水平方向居中；垂直方向把模型底面放到书页平面上（原来是按几何中心对齐，
+  // 会有一半穿到页面下方，看起来"不在中间"）
+  model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
 }
 
 function disposeItem(item) {
