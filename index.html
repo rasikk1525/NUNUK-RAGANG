@@ -42,6 +42,9 @@
     <a href="#faq" data-i18n="navFaq">FAQ</a>
   </div>
   <div class="nav-right">
+    <button class="amb-btn on" id="ambBtn" type="button" aria-pressed="true" title="Background music">
+      <span class="amb-icon" aria-hidden="true">🔊</span>
+    </button>
     <div class="mini-lang" id="miniLang"></div>
     <a class="nav-cta" href="ar.html" data-i18n="start">Start scanning</a>
   </div>
@@ -162,6 +165,7 @@
 </div>
 
 <audio id="sampleAudio" preload="none"></audio>
+<audio id="ambience" src="assets/audio/ambience.wav" loop preload="metadata"></audio>
 <script src="config.js"></script>
 <script>
   const params = new URLSearchParams(location.search);
@@ -187,6 +191,58 @@
   document.getElementById("statPages").textContent = CONFIG.pages.length;
   document.getElementById("statLive").textContent = CONFIG.targetMap.length;
   document.getElementById("statLangs").textContent = CONFIG.languages.length;
+
+  // ---------- 平静背景音乐（首选手势解锁，永不自动加音量） ----------
+  const amb = document.getElementById("ambience");
+  const ambBtn = document.getElementById("ambBtn");
+  let ambOn = localStorage.getItem("ambience") !== "off";
+  const AMB_VOL = 0.24;      // 正常音量（很轻的背景氛围）
+  const AMB_DUCK = 0.05;     // 旁白播放时自动压低
+  amb.volume = 0;
+  amb.loop = true;
+
+  function ambTarget() {
+    if (!ambOn || amb.paused) return 0;
+    return document.getElementById("sampleAudio") && !document.getElementById("sampleAudio").paused ? AMB_DUCK : AMB_VOL;
+  }
+
+  function fadeAmbTo(target, ms = 800) {
+    const from = amb.volume, t0 = performance.now();
+    (function step() {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      amb.volume = Math.max(0, Math.min(1, from + (target - from) * k));
+      if (k < 1) requestAnimationFrame(step);
+    })();
+  }
+
+  function paintAmb() {
+    ambBtn.classList.toggle("on", ambOn);
+    ambBtn.setAttribute("aria-pressed", ambOn ? "true" : "false");
+    ambBtn.title = ambOn ? "Background music on" : "Background music off";
+    ambBtn.querySelector(".amb-icon").textContent = ambOn ? "🔊" : "🔇";
+  }
+
+  function tryAmb() {
+    if (!ambOn || !amb.paused) return;
+    amb.play().then(() => fadeAmbTo(ambTarget())).catch(() => {});
+  }
+
+  ambBtn.addEventListener("click", e => {
+    e.preventDefault();
+    ambOn = !ambOn;
+    localStorage.setItem("ambience", ambOn ? "on" : "off");
+    paintAmb();
+    if (ambOn) tryAmb(); else fadeAmbTo(0, 400);
+  });
+
+  ["pointerdown", "touchstart", "keydown", "scroll"].forEach(ev => {
+    window.addEventListener(ev, tryAmb, { passive: true, once: false });
+  });
+  setInterval(() => { if (!amb.paused) fadeAmbTo(ambTarget(), 600); }, 900);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) amb.pause(); else tryAmb();
+  });
+  paintAmb();
 
   // ---------- 语言 tab + 样片 + 声波 ----------
   const sampleAudio = document.getElementById("sampleAudio");

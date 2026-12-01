@@ -64,6 +64,13 @@
   .nav-links a.active{color:var(--gold2)}
   .nav-links a.active::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--gold);border-radius:2px}
   .nav-right{display:flex;gap:10px;align-items:center}
+  .amb-btn{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.16);
+        background:rgba(255,255,255,.06);color:var(--cream);cursor:pointer;display:grid;place-items:center;
+        font-size:1rem;line-height:1;padding:0;transition:all .25s}
+  .amb-btn:hover{transform:translateY(-2px)}
+  .amb-btn.on{background:rgba(233,181,72,.18);border-color:rgba(233,181,72,.55);box-shadow:0 0 0 0 rgba(233,181,72,.4)}
+  .amb-btn.on .amb-icon{animation:ambPulse 3.2s ease-in-out infinite}
+  @keyframes ambPulse{0%,100%{opacity:.75}50%{opacity:1}}
   .mini-lang{display:flex;background:rgba(255,255,255,.07);border-radius:999px;padding:3px}
   .mini-lang button{background:transparent;border:0;color:var(--muted);font-weight:700;
         padding:7px 14px;border-radius:999px;cursor:pointer;font-family:inherit;font-size:.9rem;transition:all .2s}
