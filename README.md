@@ -4,17 +4,18 @@ Web AR storybook built with **three.js (r132) + MindAR**, using only the assets 
 Structure mirrors the reference site (`sungai-tanaki-AR`): landing page → AR scanning → 3D preview,
 plus language switching, gallery, quiz and certificate.
 
+**Live (phones can scan with this):** <https://rasikk1525.github.io/NUNUK-RAGANG/>
+— served by GitHub Pages, so HTTPS and camera access work on Android and iPhone.
+
 ## Run it
 
-XAMPP: start **Apache**, then open <http://localhost/Grup14/>.
+Online: just open the link above. To scan, print a page from `assets/pages/` (or open one on a
+second screen), then tap *Start scanning* and point the camera at it.
 
-The camera needs a secure context: `localhost` is fine, but a phone opening the PC's LAN IP
-(`http://192.168.x.x/Grup14/`) will be blocked. For phone testing use HTTPS
-(`ngrok http 80`) or host the folder on GitHub Pages.
+Local: start **Apache** in XAMPP and open <http://localhost/Grup14/>.
 
-> If you publish to GitHub Pages, the repo name must also be `Grup14`, because the scripts
-> reference `/Grup14/libs/...`. Otherwise update the `importmap` in `ar.html` / `viewer.html`
-> and the DRACO decoder path in `ar.html`.
+All asset paths are relative (`./libs/...`, `assets/...`), so the folder works at any path —
+XAMPP, GitHub Pages, or a subfolder, with no edits needed.
 
 ## Files
 
