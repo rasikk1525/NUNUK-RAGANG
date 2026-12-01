@@ -68,9 +68,9 @@
         justify-content:space-between;gap:8px;padding:12px 14px;pointer-events:none}
   .topbar>*{pointer-events:auto}
   .topbar .right{display:flex;gap:8px;align-items:center}
-  .page-badge{padding:10px 18px;border-radius:999px;font-weight:700;font-size:1.02rem;
+  .page-badge{padding:9px 14px;border-radius:999px;font-weight:700;font-size:.95rem;
         background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);
-        max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lang-select{background:var(--glass);color:var(--cream);border:1px solid var(--glass-line);
         border-radius:999px;padding:10px 12px;font-family:inherit;font-weight:700}
 
@@ -270,7 +270,8 @@ function showBadge(n) {
   const b = $("pageBadge");
   if (n == null) { b.classList.add("off"); return; }
   const page = CONFIG.pages[n - 1];
-  b.textContent = T.tipReady.replace("{n}", n) + (page ? " · " + page.content[lang].title : "");
+  b.textContent = (T.pageWord || "Page") + " " + n + (page ? " · " + page.content[lang].title : "");
+  b.title = T.tipReady.replace("{n}", n);
   b.classList.remove("off");
 }
 function setScanHint(on) {
@@ -707,18 +708,46 @@ async function startAR() {
     setViewfinder(true);
     setScanHint(true);
     prefetchAudio();
-    prefetchModel(1);
-    prefetchModel(2);
+    queuePrefetchAll();
   } catch (e) {
     showError(e);
   }
 }
 
-// 后台预取前几页模型（只是放进浏览器缓存，不解析、不占内存）
-function prefetchModel(n) {
+// 后台按顺序把 12 页模型放进浏览器缓存（不解析、不占内存），
+// 这样后面翻到哪页几乎瞬间出模型；用户正在下载的那页优先。
+const prefetchQueue = [];
+let prefetchTimer = 0;
+
+function queuePrefetchAll() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  prefetchQueue.length = 0;
+  for (let i = 1; i <= CONFIG.pages.length; i++) {
+    if (!cache.has(i)) prefetchQueue.push(i);
+  }
+  runPrefetch();
+}
+
+function runPrefetch() {
+  clearTimeout(prefetchTimer);
+  if (prefetchQueue.length === 0) return;
+  if (pendingLoads.size > 0 || cache.size === 0) {          // 用户正在加载时让路
+    prefetchTimer = setTimeout(runPrefetch, 1200);
+    return;
+  }
+  const n = prefetchQueue.shift();
+  if (cache.has(n)) { prefetchTimer = setTimeout(runPrefetch, 400); return; }
   const p = CONFIG.pages[n - 1];
   if (!p) return;
+  fetch(p.model, { cache: "force-cache" })
+    .catch(() => {})
+    .finally(() => { prefetchTimer = setTimeout(runPrefetch, 600); });
+}
+
+function prefetchModel(n) {
   if (navigator.connection && navigator.connection.saveData) return;
+  const p = CONFIG.pages[n - 1];
+  if (!p) return;
   setTimeout(() => { fetch(p.model, { cache: "force-cache" }).catch(() => {}); }, 2000);
 }
 
