@@ -549,7 +549,11 @@
 
     x.textAlign = "center";
     x.fillStyle = brown;
-    x.font = "bold 30px Georgia";
+    let nfs = 30;
+    x.font = "bold " + nfs + "px Georgia";
+    while (x.measureText(SIGN).width > 660 && nfs > 18) {
+      nfs -= 1; x.font = "bold " + nfs + "px Georgia";
+    }
     x.fillText(SIGN, 1000, 1166);
     x.fillStyle = "#6b4a22";
     x.font = "italic 23px Georgia";
