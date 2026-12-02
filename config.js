@@ -21,7 +21,7 @@ const CONFIG = {
   animSpeed: 0.6,
 
   // 证书签名（左侧署名 + 右侧称号）— 只在这里改名字即可
-  certSign: { name: "GRUP 14", role: "Universiti Malaysia Sabah" },
+  certSign: { name: "Nur Dalilah Farhana", sig: "dalila", role: "Universiti Malaysia Sabah" },
 
   // 12 页：模型 / 语音 / 画面 / 三语文案
   pages: [
