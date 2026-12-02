@@ -227,6 +227,7 @@
 <audio id="narration" preload="auto"></audio>
 
 <script src="config.js"></script>
+<script src="life.js?v=life1"></script>
 
 <script type="importmap">
 {
@@ -418,6 +419,14 @@ function disposeItem(item) {
   if (!item) return;
   try {
     if (item.mixer) item.mixer.stopAllAction();
+    if (item.life && item.life.points) {
+      item.life.points.geometry.dispose();
+      if (item.life.points.material) {
+        item.life.points.material.map && item.life.points.material.map.dispose();
+        item.life.points.material.dispose();
+      }
+      item.life = null;
+    }
     item.wrapper.parent && item.wrapper.parent.remove(item.wrapper);
     item.model.traverse(o => {
       if (o.isMesh) {
@@ -493,7 +502,25 @@ function loadPageModel(pageNo) {
       a.timeScale = speed;
     });
 
-    const item = { wrapper, model, mixer, clips };
+    const item = { wrapper, model, mixer, clips, life: null };
+
+    // 生命感层：树叶轻摆 / 呼吸 / 浮尘（在页面坐标系里分布）
+    if (window.NRLife) {
+      const wb = wrapper.getWorldPosition(new THREE.Vector3());
+      const bb = new THREE.Box3().setFromObject(model);
+      const sz2 = bb.getSize(new THREE.Vector3());
+      const c2 = bb.getCenter(new THREE.Vector3()).sub(wb);
+      item.life = window.NRLife.attach(THREE, wrapper, {
+        radius: Math.max(sz2.x, sz2.z) * 0.55,
+        height: sz2.y * 1.15,
+        count: 36,
+        animatedNames: window.NRLife.animatedNamesOf(clips)
+      });
+      if (item.life.points) {
+        item.life.points.position.set(c2.x, bb.min.y - wb.y, c2.z);
+      }
+    }
+
     cache.set(pageNo, item);
     trimCache(pageNo);
     return item;
@@ -783,7 +810,13 @@ async function startAR() {
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
         const dt = clock.getDelta();
-        cache.forEach(it => { if (it.wrapper.visible && it.mixer) it.mixer.update(dt); });
+        const el = clock.elapsedTime;
+        cache.forEach(it => {
+          if (!it.wrapper.visible) return;
+          if (it.mixer) it.mixer.update(dt);
+          if (it.life) it.life.update(dt, el);
+        });
+        d1.intensity = 1.0 + Math.sin(el * 0.35) * 0.07;
         renderer.render(scene, camera);
       });
     }

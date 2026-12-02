@@ -513,13 +513,45 @@
     x.font = "30px Georgia";
     x.fillText(new Date().toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" }), 1000, 942);
 
-    // 署名线
-    const SIGN = (CONFIG.certSign && CONFIG.certSign.name) || "GRUP 14";
+    // 署名区：手写体签名 + 签名线 + 姓名/身份
+    const SIGN = (CONFIG.certSign && CONFIG.certSign.name) || "Grup 14";
+    const SIGN_ROLE = (CONFIG.certSign && CONFIG.certSign.role) || "Universiti Malaysia Sabah";
+    const ink = "#1d3b6b";
+
+    // 左：手写签名
+    x.save();
+    x.translate(560, 1082); x.rotate(-0.055);
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = ink;
+    let sfs = 74;
+    x.font = "italic " + sfs + "px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
+    while (x.measureText(SIGN).width > 340 && sfs > 34) {
+      sfs -= 4; x.font = "italic " + sfs + "px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
+    }
+    x.fillText(SIGN, 0, 0);
+    // 签名尾笔画
+    x.strokeStyle = ink; x.lineWidth = 2.5;
+    x.beginPath();
+    x.moveTo(-170, 22); x.quadraticCurveTo(-40, 46, 160, 14);
+    x.stroke();
+    x.restore();
+
+    // 右：称号
+    x.save();
+    x.translate(1440, 1082); x.rotate(-0.03);
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = ink;
+    x.font = "italic 46px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
+    x.fillText(T.quizMedal, 0, 0);
+    x.restore();
+
     x.strokeStyle = brown; x.lineWidth = 2;
-    [[560, SIGN], [1440, T.quizMedal]].forEach(([cx, label]) => {
-      x.beginPath(); x.moveTo(cx - 180, 1120); x.lineTo(cx + 180, 1120); x.stroke();
-      x.fillStyle = brown; x.font = "bold 24px Georgia";
-      x.fillText(label, cx, 1160);
+    [560, 1440].forEach(cx => {
+      x.beginPath(); x.moveTo(cx - 190, 1120); x.lineTo(cx + 190, 1120); x.stroke();
+      x.fillStyle = brown; x.font = "bold 26px Georgia"; x.textAlign = "center";
+      x.fillText(cx === 560 ? SIGN : T.quizMedal, cx, 1158);
+      x.font = "20px Georgia"; x.fillStyle = "#6b4a22";
+      x.fillText(cx === 560 ? SIGN_ROLE : "", cx, 1188);
     });
 
     x.fillStyle = "rgba(58,31,10,.7)";

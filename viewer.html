@@ -70,6 +70,7 @@
   <audio id="narration" preload="auto"></audio>
 
 <script src="config.js"></script>
+<script src="life.js?v=life1"></script>
 <script type="importmap">
 {
   "imports": {
@@ -113,8 +114,7 @@ const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 5
 camera.position.set(0, 0.6, 5);
 
 scene.add(new THREE.AmbientLight(0xffffff, 0.42));
-const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(2, 4, 4); scene.add(key);
-const rim = new THREE.DirectionalLight(0xffe6b0, 0.35); rim.position.set(-3, 2, -3); scene.add(rim);
+const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(2, 4, 4); scene.add(key);const rim = new THREE.DirectionalLight(0xffe6b0, 0.35); rim.position.set(-3, 2, -3); scene.add(rim);
 const fill = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.25); scene.add(fill);
 
 const turntable = new THREE.Group();
@@ -125,7 +125,7 @@ dracoLoader.setDecoderPath("./libs/three.js-r132/examples/js/libs/draco/gltf/");
 const loader = new GLTFLoader();
 loader.setDRACOLoader(dracoLoader);
 
-let currentObj = null, mixer = null;
+let currentObj = null, mixer = null, life = null;
 
 /* ---------------- 镜头：固定机位 + 绕模型 orbit + 捏合缩放 ---------------- */
 const orbit = { tx: 0, ty: 0.4, tz: 0, dist: 3.5, min: 0.4, max: 14, az: 0, el: 18 };
@@ -268,6 +268,8 @@ function animLoop(now) {
   const dt = Math.min((now - lastTick) / 1000, 0.12);
   lastTick = now;
   if (mixer) mixer.update(dt);
+  if (life) life.update(dt, now / 1000);
+  if (key) key.intensity = 0.85 + Math.sin(now / 2600) * 0.06;
   if (!autoRot && now - lastInteract > IDLE_MS) { autoRot = true; goHome(); }
   if (autoRot) {
     if (returning) stepHome(dt);
@@ -320,6 +322,17 @@ window.addEventListener("pagehide", () => { audio.pause(); });
 let slowTimer = null;
 function disposeCurrent() {
   if (mixer) { mixer.stopAllAction(); mixer = null; }
+  if (life) {
+    if (life.points) {
+      life.points.parent && life.points.parent.remove(life.points);
+      life.points.geometry.dispose();
+      if (life.points.material) {
+        life.points.material.map && life.points.material.map.dispose();
+        life.points.material.dispose();
+      }
+    }
+    life = null;
+  }
   if (currentObj) {
     turntable.remove(currentObj);
     currentObj.traverse(o => {
@@ -383,6 +396,17 @@ function renderPage() {
         const act = mixer.clipAction(clip);
         act.timeScale = CONFIG.animSpeed || 1;
         act.play();
+      }
+
+      // 生命感层：树叶轻摆 + 呼吸 + 浮尘
+      const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+      if (window.NRLife) {
+        life = window.NRLife.attach(THREE, obj, {
+          radius: Math.max(size.x, size.z) * 0.55,
+          height: size.y * 1.1,
+          count: 60,
+          animatedNames: window.NRLife.animatedNamesOf(clips)
+        });
       }
       fitCamera();
       [60, 400, 1200].forEach(t => setTimeout(fitCamera, t));
