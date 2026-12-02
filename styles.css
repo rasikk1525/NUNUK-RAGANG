@@ -1,7 +1,8 @@
   :root{
-    --bg:#0e2318; --bg2:#15301f; --card:#1c3a28; --card2:#224630;
-    --line:#33593d; --gold:#e9b548; --gold2:#f6cf76; --cream:#f4ecdc;
-    --muted:#a9c0a4; --orange:#ee9a35; --orange2:#e5842a; --parch:#e8dcc0;
+    --bg:#0a1b12; --bg2:#102a1a; --card:#1b3826; --card2:#23482f;
+    --line:rgba(233,181,72,.22); --gold:#e9b548; --gold2:#f6cf76; --cream:#f4ecdc;
+    --muted:#d8cbb0; --orange:#f2a03f; --orange2:#e08c2a; --parch:#e8dcc0;
+    --clay:#b9603f;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{font-size:17px;scroll-behavior:smooth}
@@ -18,16 +19,16 @@
   #mMid{height:30vh;opacity:.42;z-index:-1}
   #mNear{height:22vh;opacity:.55;z-index:-1}
   #bg-mist{position:fixed;left:0;right:0;bottom:-8vh;height:42vh;z-index:-1;pointer-events:none;
-        background:linear-gradient(180deg,transparent,rgba(96,160,130,.10) 55%,rgba(28,58,40,.28))}
+        background:linear-gradient(180deg,transparent,rgba(198,168,116,.10) 55%,rgba(62,44,26,.30))}
   #bokeh{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   .bokeh{position:absolute;border-radius:50%;filter:blur(26px);opacity:.16;animation:drift 20s ease-in-out infinite}
   @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(34px,-26px)}}
   body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     background:
       radial-gradient(900px 500px at 78% 12%, rgba(233,181,72,.12), transparent 60%),
-      radial-gradient(700px 500px at 10% 85%, var(--glowBot, rgba(46,110,74,.35)), transparent 60%),
+      radial-gradient(700px 500px at 10% 85%, var(--glowBot, rgba(126,86,46,.30)), transparent 60%),
       radial-gradient(600px 380px at 30% 30%, rgba(246,207,118,.06), transparent 60%),
-      linear-gradient(180deg, var(--tintA, rgba(43,35,18,.55)), var(--tintB, rgba(14,35,24,.88)) 30%, var(--tintC, rgba(14,35,24,.92)))}
+      linear-gradient(180deg, var(--tintA, rgba(58,40,20,.55)), var(--tintB, rgba(10,24,16,.90)) 30%, var(--tintC, rgba(8,18,12,.94)))}
 
   /* 漂浮元素容器 */
   #sparkles,#leaves,#drops{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
