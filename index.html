@@ -513,51 +513,51 @@
     x.font = "30px Georgia";
     x.fillText(new Date().toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" }), 1000, 942);
 
-    // 署名区：手写体签名 + 签名线 + 姓名/身份
+    // 署名区：居中手写签名 + 签名线 + 姓名 / 职务
     const SIGN = (CONFIG.certSign && CONFIG.certSign.name) || "Grup 14";
     const SIGN_SIG = (CONFIG.certSign && CONFIG.certSign.sig) || SIGN;
-    const SIGN_ROLE = (CONFIG.certSign && CONFIG.certSign.role) || "Universiti Malaysia Sabah";
-    const ink = "#1d3b6b";
+    const SIGN_ROLE = (CONFIG.certSign && CONFIG.certSign.title) || "Group Leader";
+    const SIGN_ORG = (CONFIG.certSign && CONFIG.certSign.role) || "Universiti Malaysia Sabah";
+    const ink = "#15325c";
 
-    // 左：手写签名
+    // 签名：斜体手写，居中，带独立落笔收笔
     x.save();
-    x.translate(560, 1082); x.rotate(-0.055);
+    x.translate(1000, 1078); x.rotate(-0.04);
     x.textAlign = "center"; x.textBaseline = "middle";
     x.fillStyle = ink;
-    let sfs = 82;
+    let sfs = 88;
     x.font = "italic " + sfs + "px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
-    while (x.measureText(SIGN_SIG).width > 350 && sfs > 34) {
+    while (x.measureText(SIGN_SIG).width > 420 && sfs > 42) {
       sfs -= 4; x.font = "italic " + sfs + "px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
     }
-    x.fillText(SIGN_SIG, 0, 4);
-    // 签名尾笔画
-    x.strokeStyle = ink; x.lineWidth = 2.5;
+    x.fillText(SIGN_SIG, 0, 6);
+    // 落笔与收笔细节
+    const sw = x.measureText(SIGN_SIG).width / 2;
+    x.strokeStyle = ink; x.lineWidth = 2.2; x.lineCap = "round";
     x.beginPath();
-    x.moveTo(-180, 26); x.quadraticCurveTo(-40, 50, 170, 16);
+    x.moveTo(sw - 4, 26);
+    x.quadraticCurveTo(sw + 52, 44, sw + 118, -8);
     x.stroke();
     x.restore();
 
-    // 右：称号
-    x.save();
-    x.translate(1440, 1082); x.rotate(-0.03);
-    x.textAlign = "center"; x.textBaseline = "middle";
-    x.fillStyle = ink;
-    x.font = "italic 46px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive";
-    x.fillText(T.quizMedal, 0, 0);
-    x.restore();
+    // 签名线（中间粗、两端细的观感用三段线模拟）
+    x.lineCap = "butt";
+    x.strokeStyle = "rgba(58,31,10,.55)"; x.lineWidth = 2.5;
+    x.beginPath(); x.moveTo(1000 - 250, 1124); x.lineTo(1000 + 250, 1124); x.stroke();
+    x.strokeStyle = brown; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(1000 - 300, 1128); x.lineTo(1000 + 300, 1128); x.stroke();
 
-    x.strokeStyle = brown; x.lineWidth = 2;
-    [560, 1440].forEach(cx => {
-      x.beginPath(); x.moveTo(cx - 190, 1120); x.lineTo(cx + 190, 1120); x.stroke();
-      x.fillStyle = brown; x.font = "bold 26px Georgia"; x.textAlign = "center";
-      x.fillText(cx === 560 ? SIGN : T.quizMedal, cx, 1158);
-      x.font = "20px Georgia"; x.fillStyle = "#6b4a22";
-      x.fillText(cx === 560 ? SIGN_ROLE : "", cx, 1188);
-    });
+    x.textAlign = "center";
+    x.fillStyle = brown;
+    x.font = "bold 30px Georgia";
+    x.fillText(SIGN, 1000, 1166);
+    x.fillStyle = "#6b4a22";
+    x.font = "italic 23px Georgia";
+    x.fillText(SIGN_ROLE, 1000, 1198);
 
     x.fillStyle = "rgba(58,31,10,.7)";
     x.font = "22px Georgia";
-    x.fillText("Universiti Malaysia Sabah  ·  Fakulti Komputeran & Informatik", 1000, 1250);
+    x.fillText("Universiti Malaysia Sabah  ·  Fakulti Komputeran & Informatik", 1000, 1246);
 
     if (cb) cb(c);
     return c;
