@@ -384,9 +384,23 @@ const USE_LRU = 2;         // 内存里最多同时保留 2 个模型
 let az = 0, elv = 0, zoom = 1, lastTouch = 0;
 const ZOOM_MIN = 0.45, ZOOM_MAX = 3.0;
 
+// ---- 手机倾斜跟随：读数来自陀螺仪，叠加成模型的倾斜 ----
+const TILT_PITCH = 0.20, TILT_ROLL = 0.18, TILT_MAX = 12;
+let devB = null, devG = null, baseB = null, baseG = null;
+let tiltX = 0, tiltZ = 0;
+function captureTiltBase() { baseB = devB; baseG = devG; }
+window.addEventListener("deviceorientation", (e) => {
+  if (e.beta == null || e.gamma == null) return;
+  if (baseB === null) { baseB = e.beta; baseG = e.gamma; }
+  devB = e.beta; devG = e.gamma;
+}, true);
+window.addEventListener("orientationchange", () => { baseB = null; setTimeout(captureTiltBase, 350); });
+
 function applyPivot(item) {
   if (!item) return;
-  item.wrapper.rotation.set(elv * Math.PI / 180, az * Math.PI / 180, 0);
+  const rx = (elv * Math.PI / 180) + tiltX;
+  const ry = az * Math.PI / 180;
+  item.wrapper.rotation.set(rx, ry, tiltZ);
   item.wrapper.scale.setScalar(zoom);
 }
 
@@ -643,7 +657,7 @@ function onLost(ai) {
     setScanHint(true);
     setViewfinder(true);
     $("controls").classList.add("off");
-  }, 500);
+  }, 900);
 }
 
 // ---------- 相机画面尺寸修正 ----------
@@ -811,8 +825,19 @@ async function startAR() {
       renderer.setAnimationLoop(() => {
         const dt = clock.getDelta();
         const el = clock.elapsedTime;
+
+        // 手机倾斜 → 模型跟着倾斜（平滑跟随，避免抖动）
+        const dBP = (devB != null && baseB != null) ? (devB - baseB) : 0;
+        const dGR = (devG != null && baseG != null) ? (devG - baseG) : 0;
+        const tXP = Math.max(-TILT_MAX, Math.min(TILT_MAX, dBP * TILT_PITCH)) * Math.PI / 180;
+        const tZP = Math.max(-TILT_MAX, Math.min(TILT_MAX, dGR * TILT_ROLL)) * Math.PI / 180;
+        const k = Math.min(1, dt * 6);
+        tiltX += (tXP - tiltX) * k;
+        tiltZ += (tZP - tiltZ) * k;
+
         cache.forEach(it => {
           if (!it.wrapper.visible) return;
+          it.wrapper.rotation.set((elv * Math.PI / 180) + tiltX, az * Math.PI / 180, tiltZ);
           if (it.mixer) it.mixer.update(dt);
           if (it.life) it.life.update(dt, el);
         });
