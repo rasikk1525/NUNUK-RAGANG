@@ -25,12 +25,12 @@ const CONFIG = {
 
   // 12 页：模型 / 语音 / 画面 / 三语文案
   pages: [
-    { page: 1,  model: "assets/models/page1.glb?v=pose1",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 1,  model: "assets/models/page1.glb?v=v2",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The Giant Tree of Nunuk Ragang", text: "Thousands of years ago, there stood a giant fig tree called Nunuk Ragang." },
         ms: { title: "Pokok Gergasi Nunuk Ragang",     text: "Beribu-ribu tahun dahulu, terdapat sebuah pokok ara gergasi bernama Nunuk Ragang." },
         ds: { title: "E Nunuk Ragang om E Manuk Tandaa Osonduh", text: "Pipiro neribo taun di nakatalib waro et iso o poon do kayu." } } },
-    { page: 2,  model: "assets/models/page2.glb?v=pose1",  scale: 0.5, position: [0, 0, 0.1],
+    { page: 2,  model: "assets/models/page2.glb?v=v2",  scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "The First Humans", text: "One day, the Magical Rooster scratched the ground and the first humans appeared." },
         ms: { title: "Manusia Pertama",  text: "Pada suatu hari, Ayam Jantan Sakti mengkais tanah dan muncul manusia pertama." },
