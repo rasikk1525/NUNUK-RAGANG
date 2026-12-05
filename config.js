@@ -80,7 +80,7 @@ const CONFIG = {
         en: { title: "New Settlements",  text: "Each group built new villages and kept their Kadazan-Dusun culture alive." },
         ms: { title: "Penempatan Baru",  text: "Setiap kumpulan membina kampung baru dan mengekalkan budaya Kadazan-Dusun." },
         ds: { title: "Pogianon Baru",    text: "Iko pomogunan mumban kampung baru, mongorion do budaya Kadazan Dusun." } } },
-    { page: 12, model: "assets/models/page12.glb?v=pose1", scale: 0.5, position: [0, 0, 0.1],
+    { page: 12, model: "assets/models/page12.glb?v=v2", scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "Our Heritage",   text: "Nunuk Ragang remains the important birthplace of the Kadazan-Dusun people of Sabah." },
         ms: { title: "Warisan Kita",   text: "Nunuk Ragang kekal sebagai tempat kelahiran penting masyarakat Kadazan-Dusun di Sabah." },
