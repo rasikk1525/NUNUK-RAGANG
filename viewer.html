@@ -107,15 +107,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMappingExposure = 0.84;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 500);
 camera.position.set(0, 0.6, 5);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.42));
-const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(2, 4, 4); scene.add(key);const rim = new THREE.DirectionalLight(0xffe6b0, 0.35); rim.position.set(-3, 2, -3); scene.add(rim);
-const fill = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.25); scene.add(fill);
+/* 环境光只用灯光，不用 IBL（部分移动端 GPU 上 PMREM 会翻黑） */
+scene.add(new THREE.AmbientLight(0xffffff, 0.22));
+const key = new THREE.DirectionalLight(0xfff2de, 1.10); key.position.set(3.2, 5.2, 3.6); scene.add(key);
+const rim = new THREE.DirectionalLight(0xa8c8ff, 0.42); rim.position.set(-4, 2.4, -4); scene.add(rim);
+const bounce = new THREE.DirectionalLight(0xffcf9a, 0.20); bounce.position.set(0.6, -3.5, 2.2); scene.add(bounce);
+const fill = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.20); scene.add(fill);
 
 const turntable = new THREE.Group();
 scene.add(turntable);
@@ -147,20 +150,20 @@ function applyCam() {
 
 function fitCamera() {
   if (!currentObj) return;
-  const box = new THREE.Box3().setFromObject(currentObj);
+  const box = currentObj.userData.frameBox ? currentObj.userData.frameBox.clone() : new THREE.Box3().setFromObject(currentObj);
   if (box.isEmpty()) return;
   const ctr = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
   const aspect = (canvas.clientWidth || innerWidth) / (canvas.clientHeight || innerHeight);
 
-  orbit.tx = ctr.x; orbit.ty = ctr.y; orbit.tz = ctr.z;
+  orbit.tx = ctr.x; orbit.ty = ctr.y - size.y * 0.07; orbit.tz = ctr.z;
 
   const vfov = camera.fov * Math.PI / 180;
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
   const halfW = size.x / 2, halfH = size.y / 2, halfD = size.z / 2;
   const dW = halfW / Math.tan(hfov / 2);
   const dH = halfH / Math.tan(vfov / 2);
-  let final = (Math.max(dW, dH) + halfD * 0.9) * 1.18;
+  let final = (Math.max(dW, dH) + halfD * 0.9) * 1.32;
   if (!isFinite(final) || final <= 0) final = 4;
   final = clamp(final, 0.3, 60);
 
@@ -196,6 +199,7 @@ function solidify(obj) {
     mats.forEach(m => {
       if (!m) return;
       m.side = THREE.DoubleSide;
+      if (m.emissive && m.emissiveIntensity > 1) m.emissiveIntensity = 1;
       if (m.transparent) { m.alphaTest = 0.12; m.depthWrite = true; m.needsUpdate = true; }
     });
   });
@@ -269,7 +273,7 @@ function animLoop(now) {
   lastTick = now;
   if (mixer) mixer.update(dt);
   if (life) life.update(dt, now / 1000);
-  if (key) key.intensity = 0.85 + Math.sin(now / 2600) * 0.06;
+  if (key) key.intensity = 1.10 + Math.sin(now / 2600) * 0.05;
   if (!autoRot && now - lastInteract > IDLE_MS) { autoRot = true; goHome(); }
   if (autoRot) {
     if (returning) stepHome(dt);
@@ -350,6 +354,35 @@ function disposeCurrent() {
   }
 }
 
+/* 真实可见包围盒：蒙皮网格按骨骼变形后的顶点算，并用 2%–98% 分位裁掉离群点 */
+function visualBox(obj) {
+  obj.updateMatrixWorld(true);
+  const pts = [];
+  const v = new THREE.Vector3();
+  obj.traverse(n => {
+    if (!n.isMesh || !n.geometry) return;
+    const pos = n.geometry.attributes.position;
+    if (!pos) return;
+    const step = Math.max(1, Math.floor(pos.count / 400));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i);
+      if (n.isSkinnedMesh && n.boneTransform) n.boneTransform(i, v);
+      v.applyMatrix4(n.matrixWorld);
+      pts.push(v.x, v.y, v.z);
+    }
+  });
+  if (!pts.length) return new THREE.Box3().setFromObject(obj);
+  const trim = (axis) => {
+    const a = [];
+    for (let i = axis; i < pts.length; i += 3) a.push(pts[i]);
+    a.sort((p, q) => p - q);
+    const lo = a[Math.floor(a.length * 0.005)], hi = a[Math.min(a.length - 1, Math.floor(a.length * 0.995))];
+    return [lo, hi];
+  };
+  const bx = trim(0), by = trim(1), bz = trim(2);
+  return new THREE.Box3(new THREE.Vector3(bx[0], by[0], bz[0]), new THREE.Vector3(bx[1], by[1], bz[1]));
+}
+
 function renderPage() {
   const p = CONFIG.pages[page - 1];
   const label = T.pageWord + " " + page + " / " + total;
@@ -364,6 +397,7 @@ function renderPage() {
 
   noteEl.style.display = "block";
   noteEl.innerHTML = T.loading;
+  renderer.toneMappingExposure = (p.exposure != null ? p.exposure : 0.84);
   camReady = false; userZoom = false;
   autoRot = true;
   turntable.rotation.y = 0;
@@ -381,11 +415,19 @@ function renderPage() {
     (gltf) => {
       noteEl.style.display = "none";
       const obj = gltf.scene;
-      // 以包围盒中心为转台圆心
-      const box = new THREE.Box3().setFromObject(obj);
-      const ctr = box.getCenter(new THREE.Vector3());
-      obj.position.sub(ctr);
       solidify(obj);
+      // 统一尺度 + 以真实可见包围盒中心为转台圆心（各页原始尺寸差 20 倍，必须先归一化）
+      const vb = visualBox(obj);
+      const vSize = vb.getSize(new THREE.Vector3());
+      const maxDim = Math.max(vSize.x, vSize.y, vSize.z) || 1;
+      const s = 2.4 / maxDim;
+      obj.scale.multiplyScalar(s);
+      obj.position.set(-(vb.min.x + vSize.x / 2) * s, -(vb.min.y + vSize.y / 2) * s, -(vb.min.z + vSize.z / 2) * s);
+      const fbox = new THREE.Box3(
+        new THREE.Vector3(-vSize.x * s / 2, -vSize.y * s / 2, -vSize.z * s / 2),
+        new THREE.Vector3(vSize.x * s / 2, vSize.y * s / 2, vSize.z * s / 2)
+      );
+      obj.userData.frameBox = fbox;
       turntable.add(obj);
       currentObj = obj;
 
@@ -458,4 +500,6 @@ renderPage();
 </script>
 </body>
 </html>
+
+
 

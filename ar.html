@@ -404,8 +404,33 @@ function getLoader() {
 }
 
 // 把模型按包围盒归一化到“书页宽度”的固定比例，避免每页大小不一
+/* 真实可见包围盒：蒙皮网格按骨骼变形后的顶点算，避免骨架原始尺度把模型撑爆 */
+function visualBox(obj) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  obj.traverse(n => {
+    if (!n.isMesh || !n.geometry) return;
+    if (n.isSkinnedMesh && n.skeleton && n.geometry.attributes.position) {
+      const pos = n.geometry.attributes.position;
+      const step = Math.max(1, Math.floor(pos.count / 1200));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i);
+        if (n.boneTransform) n.boneTransform(i, v);
+        v.applyMatrix4(n.matrixWorld);
+        box.expandByPoint(v);
+      }
+    } else {
+      if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+      box.union(n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld));
+    }
+  });
+  if (box.isEmpty()) box.setFromObject(obj);
+  return box;
+}
+
 function normalizeModel(model, pageData) {
-  const box = new THREE.Box3().setFromObject(model);
+  const box = visualBox(model);
   if (box.isEmpty()) return;
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
@@ -413,6 +438,16 @@ function normalizeModel(model, pageData) {
   // config.scale = 0.5 时，模型最大边约等于 0.9 个目标图宽度
   const s = (0.9 / maxDim) * (pageData.scale / 0.5);
   model.scale.setScalar(s);
+  // 材质统一：环境光强度收敛，避免 640px 贴图被顶到死白
+  model.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => {
+      if (!m) return;
+      if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.5;
+      if (m.emissive && m.emissiveIntensity > 1) m.emissiveIntensity = 1;
+    });
+  });
   // 水平方向居中；垂直方向把模型底面放到书页平面上（原来是按几何中心对齐，
   // 会有一半穿到页面下方，看起来"不在中间"）
   model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
@@ -583,6 +618,8 @@ async function onFound(ai) {
   const fresh = (pageNo !== shownPage) || wasHidden;
   wasHidden = false;
   activePage = pageNo;
+  const pcfg = CONFIG.pages[pageNo - 1];
+  if (pcfg && renderer) renderer.toneMappingExposure = (pcfg.exposure != null ? pcfg.exposure : 0.92);
 
   showBadge(pageNo);
 
@@ -797,11 +834,32 @@ async function startAR() {
       renderer = mindar.renderer;
 
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
+      renderer.toneMappingExposure = 0.92;
       if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
-      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-      const d1 = new THREE.DirectionalLight(0xffffff, 1.0); d1.position.set(1, 2, 2); scene.add(d1);
-      const d2 = new THREE.DirectionalLight(0xffffff, 0.45); d2.position.set(-2, 1, -1); scene.add(d2);
+
+      /* 柔和天光 IBL：让模型有真实明暗层次，不再一片死白 */
+      (function buildEnv() {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileCubemapShader();
+        const es = new THREE.Scene();
+        const sky = new THREE.Mesh(
+          new THREE.SphereGeometry(40, 24, 12),
+          new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+            fragmentShader: "varying vec3 vP; void main(){ float h = normalize(vP).y * 0.5 + 0.5; vec3 top = vec3(0.40,0.54,0.76); vec3 mid = vec3(0.90,0.82,0.70); vec3 bot = vec3(0.24,0.19,0.14); vec3 c = mix(bot, mid, smoothstep(0.0,0.5,h)); c = mix(c, top, smoothstep(0.5,1.0,h)); gl_FragColor = vec4(c,1.0); }"
+          })
+        );
+        es.add(sky);
+        const rt = pmrem.fromScene(es, 0.04);
+        scene.environment = rt.texture;
+        sky.geometry.dispose(); sky.material.dispose(); pmrem.dispose();
+      })();
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.16));
+      const d1 = new THREE.DirectionalLight(0xfff2de, 1.05); d1.position.set(1, 2.4, 2); scene.add(d1);
+      const d2 = new THREE.DirectionalLight(0xa8c8ff, 0.35); d2.position.set(-2, 1.2, -1); scene.add(d2);
+      const d3 = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.22); scene.add(d3);
 
       CONFIG.pages.forEach((p, i) => {
         const anchor = mindar.addAnchor(i);
