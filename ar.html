@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#0e2318" />
 <title>Nunuk Ragang · AR</title>
@@ -726,10 +728,50 @@ function cameraEl() { return document.querySelector("#ar-container video"); }
 
 // 手机常见问题：切到别的 App 再回来 / 浏览器回收相机 → 画面全黑。
 // 这里每 1.2 秒检查一次：视频被暂停就重新 play，track 已结束就整块重启相机。
+let lastFrameAt = performance.now();
+let blackSince = 0;
+let healing = false;
+
+function arOverlay(msg) {
+  let el = document.getElementById("arHeal");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "arHeal";
+    el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(6,14,10,.92);color:#f3e9c9;" +
+      "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;" +
+      "font-family:system-ui,sans-serif;font-size:15px;text-align:center;padding:24px";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<div style="font-size:22px">◌</div><div>' + msg + "</div>";
+  el.style.display = "flex";
+}
+function arOverlayHide() {
+  const el = document.getElementById("arHeal");
+  if (el) el.style.display = "none";
+}
+
+// 整页重载（带防抖，避免无限刷新）
+function hardRecover(why) {
+  if (healing) return;
+  healing = true;
+  const key = "arHealAt";
+  const last = parseInt(sessionStorage.getItem(key) || "0", 10);
+  const now = Date.now();
+  arOverlay("Memulihkan paparan… / Restoring view…");
+  console.warn("[AR] hard recover:", why);
+  if (now - last < 15000) {
+    // 15 秒内已经重载过一次还黑屏 → 不再刷，交给用户
+    setTimeout(() => arOverlay("Paparan tersekat. Sila muat semula halaman. / Please reload the page."), 600);
+    return;
+  }
+  sessionStorage.setItem(key, String(now));
+  setTimeout(() => location.reload(), 700);
+}
+
 function startCameraWatch() {
   clearInterval(camWatchTimer);
   camWatchTimer = setInterval(() => {
-    if (restartingCam) return;
+    if (restartingCam || healing) return;
     const v = cameraEl();
     if (!v) return;
     if (document.hidden) return;
@@ -739,6 +781,23 @@ function startCameraWatch() {
     if (v.paused && arReady) v.play().catch(() => {});
     const r = v.getBoundingClientRect();
     if (v.videoWidth && (r.width < 2 || r.height < 2)) refit();   // 尺寸掉了就重算一次
+
+    // 相机有画面但 canvas 不再出帧（GPU 上下文被回收）→ 自救
+    if (arReady && performance.now() - lastFrameAt > 4000) {
+      hardRecover("frame stall");
+      return;
+    }
+    // 视频轨道还在但完全没有帧（黑屏）：连续 3.5 秒才处理，避免误判
+    if (arReady && v.readyState < 2) {
+      if (!blackSince) blackSince = performance.now();
+      else if (performance.now() - blackSince > 3500) {
+        blackSince = 0;
+        restartCamera();
+        return;
+      }
+    } else {
+      blackSince = 0;
+    }
   }, 1200);
 }
 
@@ -841,6 +900,25 @@ async function startAR() {
       renderer.toneMappingExposure = 0.92;
       if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
 
+      // 手机 GPU 回收上下文时，画面会整片变黑（UI 还在）。
+      // 阻止默认行为让浏览器有机会恢复；恢复不了就自动重载页面。
+      const glCanvas = renderer.domElement;
+      glCanvas.addEventListener("webglcontextlost", (ev) => {
+        ev.preventDefault();
+        console.warn("[AR] webgl context lost");
+        arOverlay("Memulihkan paparan… / Restoring view…");
+        setTimeout(() => {
+          const el = document.getElementById("arHeal");
+          if (el && el.style.display !== "none") hardRecover("webgl lost");
+        }, 2500);
+      }, false);
+      glCanvas.addEventListener("webglcontextrestored", () => {
+        console.warn("[AR] webgl context restored");
+        arOverlayHide();
+        lastFrameAt = performance.now();
+        if (typeof refit === "function") refit();
+      }, false);
+
       /* 注意：不要在这里启用 PMREM 环境贴图。实测（viewer 侧已复现）在本工程的
          材质组合下会把模型整体渲染成纯黑，AR 真机同样有风险，故只用三盏灯。 */
       scene.add(new THREE.AmbientLight(0xffffff, 0.14));
@@ -866,7 +944,13 @@ async function startAR() {
           if (it.life) it.life.update(dt, el);
         });
         d1.intensity = 0.95 + Math.sin(el * 0.35) * 0.05;
-        renderer.render(scene, camera);
+        try {
+          renderer.render(scene, camera);
+          lastFrameAt = performance.now();
+        } catch (err) {
+          console.error("[AR] render", err);
+          hardRecover("render throw");
+        }
       });
     }
 
@@ -890,6 +974,16 @@ async function startAR() {
       kick();
     }
     startCameraWatch();
+
+    // 回到前台：相机可能已被系统收回，重置计时并重启一次
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      lastFrameAt = performance.now();
+      blackSince = 0;
+      const v = cameraEl();
+      if (v) v.play().catch(() => {});
+      if (!arReady && mindar) setTimeout(() => restartCamera(), 500);
+    });
 
     showSheet(null);
     $("topbar").hidden = false;
