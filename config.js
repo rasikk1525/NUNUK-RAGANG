@@ -75,7 +75,7 @@ const CONFIG = {
         en: { title: "The Journey Begins", text: "Groups left Nunuk Ragang and travelled to different parts of Sabah." },
         ms: { title: "Perjalanan Bermula", text: "Kumpulan-kumpulan meninggalkan Nunuk Ragang dan mengembara ke seluruh Sabah." },
         ds: { title: "Ponongou",           text: "Iko pomogunan nokopuang mantad Nunuk Ragang, ponongou ko Sabah." } } },
-    { page: 11, model: "assets/models/page11.glb?v=v14", scale: 0.5, position: [0, 0, 0.1],
+    { page: 11, model: "assets/models/page11.glb?v=v15", scale: 0.5, position: [0, 0, 0.1],
       content: {
         en: { title: "New Settlements",  text: "Each group built new villages and kept their Kadazan-Dusun culture alive." },
         ms: { title: "Penempatan Baru",  text: "Setiap kumpulan membina kampung baru dan mengekalkan budaya Kadazan-Dusun." },
@@ -405,6 +405,7 @@ CONFIG.ui = {
     ],
   },
 };
+
 
 
 
