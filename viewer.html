@@ -383,6 +383,33 @@ function visualBox(obj) {
   return new THREE.Box3(new THREE.Vector3(bx[0], by[0], bz[0]), new THREE.Vector3(bx[1], by[1], bz[1]));
 }
 
+/* 量一下这套贴图整体有多亮，用来给每页单独定曝光（有的页整体偏白，会过曝） */
+function pageBrightness(obj) {
+  const seen = new Set();
+  const c = document.createElement("canvas");
+  c.width = c.height = 16;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  let sum = 0, n = 0;
+  obj.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => {
+      const tex = m && m.map;
+      if (!tex || !tex.image || seen.has(tex.uuid)) return;
+      seen.add(tex.uuid);
+      try {
+        ctx.clearRect(0, 0, 16, 16);
+        ctx.drawImage(tex.image, 0, 0, 16, 16);
+        const d = ctx.getImageData(0, 0, 16, 16).data;
+        let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        sum += s / (d.length / 4); n++;
+      } catch (e) {}
+    });
+  });
+  return n ? sum / n : 0.5;
+}
+
 function renderPage() {
   const p = CONFIG.pages[page - 1];
   const label = T.pageWord + " " + page + " / " + total;
@@ -428,6 +455,8 @@ function renderPage() {
         new THREE.Vector3(vSize.x * s / 2, vSize.y * s / 2, vSize.z * s / 2)
       );
       obj.userData.frameBox = fbox;
+      obj.userData.lum = pageBrightness(obj);
+      renderer.toneMappingExposure = Math.max(0.72, Math.min(1.0, 0.84 * Math.pow(0.40 / Math.max(0.12, obj.userData.lum), 0.75)));
       turntable.add(obj);
       currentObj = obj;
 

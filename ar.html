@@ -436,7 +436,7 @@ function normalizeModel(model, pageData) {
   const center = box.getCenter(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
   // config.scale = 0.5 时，模型最大边约等于 0.9 个目标图宽度
-  const s = (0.9 / maxDim) * (pageData.scale / 0.5);
+  const s = (0.78 / maxDim) * (pageData.scale / 0.5);
   model.scale.setScalar(s);
   // 材质统一：环境光强度收敛，避免 640px 贴图被顶到死白
   model.traverse(o => {
