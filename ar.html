@@ -837,29 +837,12 @@ async function startAR() {
       renderer.toneMappingExposure = 0.92;
       if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
 
-      /* 柔和天光 IBL：让模型有真实明暗层次，不再一片死白 */
-      (function buildEnv() {
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        pmrem.compileCubemapShader();
-        const es = new THREE.Scene();
-        const sky = new THREE.Mesh(
-          new THREE.SphereGeometry(40, 24, 12),
-          new THREE.ShaderMaterial({
-            side: THREE.BackSide,
-            vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-            fragmentShader: "varying vec3 vP; void main(){ float h = normalize(vP).y * 0.5 + 0.5; vec3 top = vec3(0.40,0.54,0.76); vec3 mid = vec3(0.90,0.82,0.70); vec3 bot = vec3(0.24,0.19,0.14); vec3 c = mix(bot, mid, smoothstep(0.0,0.5,h)); c = mix(c, top, smoothstep(0.5,1.0,h)); gl_FragColor = vec4(c,1.0); }"
-          })
-        );
-        es.add(sky);
-        const rt = pmrem.fromScene(es, 0.04);
-        scene.environment = rt.texture;
-        sky.geometry.dispose(); sky.material.dispose(); pmrem.dispose();
-      })();
-
-      scene.add(new THREE.AmbientLight(0xffffff, 0.16));
-      const d1 = new THREE.DirectionalLight(0xfff2de, 1.05); d1.position.set(1, 2.4, 2); scene.add(d1);
-      const d2 = new THREE.DirectionalLight(0xa8c8ff, 0.35); d2.position.set(-2, 1.2, -1); scene.add(d2);
-      const d3 = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.22); scene.add(d3);
+      /* 注意：不要在这里启用 PMREM 环境贴图。实测（viewer 侧已复现）在本工程的
+         材质组合下会把模型整体渲染成纯黑，AR 真机同样有风险，故只用三盏灯。 */
+      scene.add(new THREE.AmbientLight(0xffffff, 0.14));
+      const d1 = new THREE.DirectionalLight(0xfff2de, 0.95); d1.position.set(1, 2.4, 2); scene.add(d1);
+      const d2 = new THREE.DirectionalLight(0xa8c8ff, 0.28); d2.position.set(-2, 1.2, -1); scene.add(d2);
+      const d3 = new THREE.HemisphereLight(0xcfe7ff, 0x4a3a22, 0.20); scene.add(d3);
 
       CONFIG.pages.forEach((p, i) => {
         const anchor = mindar.addAnchor(i);
@@ -878,7 +861,7 @@ async function startAR() {
           if (it.mixer) it.mixer.update(dt);
           if (it.life) it.life.update(dt, el);
         });
-        d1.intensity = 1.0 + Math.sin(el * 0.35) * 0.07;
+        d1.intensity = 0.95 + Math.sin(el * 0.35) * 0.05;
         renderer.render(scene, camera);
       });
     }
