@@ -434,9 +434,13 @@ function normalizeModel(model, pageData) {
   if (box.isEmpty()) return;
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  // config.scale = 0.5 时，模型最大边约等于 0.9 个目标图宽度
-  const s = (0.78 / maxDim) * (pageData.scale / 0.5);
+  // 用"水平占地"（x/z 里较大的那条）来定大小，而不是整体最长边：
+  // 这样高的模型（房子）和扁的模型（地台）在书页上占的宽度一致，
+  // 不会出现有的页模型很小、有的页撑满整页。
+  const foot = Math.max(size.x, size.z) || 1;
+  let s = (0.72 / foot) * (pageData.scale / 0.5);
+  // 高度保护：模型最高不超过页宽的 0.95，避免高塔状模型冲出画面
+  if (size.y * s > 0.95) s *= 0.95 / (size.y * s);
   model.scale.setScalar(s);
   // 材质统一：环境光强度收敛，避免 640px 贴图被顶到死白
   model.traverse(o => {
